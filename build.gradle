@@ -1,0 +1,111 @@
+plugins {
+	// Non-obfuscated Loom (26.1+ ships with official Mojang names; no remapping).
+	id 'net.fabricmc.fabric-loom' version "${loom_version}"
+}
+
+version = project.mod_version
+group = project.maven_group
+
+base {
+	archivesName = project.archives_base_name
+}
+
+repositories {
+	maven {
+		name = 'TerraformersMC'
+		url = 'https://maven.terraformersmc.com/releases/'
+		content { includeGroup 'com.terraformersmc' }
+	}
+}
+
+loom {
+	runs {
+		client {
+			// ./gradlew runClient -PsvAudit : force-apply every mixin at startup, log the result and quit.
+			if (project.hasProperty("svAudit")) {
+				property "skyvisuals.mixinAudit", "true"
+				property "skyvisuals.exitAfterAudit", "true"
+			}
+		}
+	}
+}
+
+dependencies {
+	minecraft "com.mojang:minecraft:${project.minecraft_version}"
+	implementation "net.fabricmc:fabric-loader:${project.loader_version}"
+	implementation "net.fabricmc.fabric-api:fabric-api:${project.fabric_api_version}"
+
+	// Optional: only used to put a "configure" button in Mod Menu. Not required at runtime.
+	compileOnly("com.terraformersmc:modmenu:${project.modmenu_version}") { transitive = false }
+
+	// ./gradlew runClientGameTest -PwithCompat : also load the performance mods in compat/ (Sodium, Lithium,
+	// EntityCulling) to check Sky Visuals works alongside them. Never shipped or required.
+	if (project.hasProperty("withCompat")) {
+		runtimeOnly fileTree(dir: "compat", include: "*.jar")
+	}
+
+	testImplementation platform('org.junit:junit-bom:5.13.4')
+	testImplementation 'org.junit.jupiter:junit-jupiter'
+	testRuntimeOnly 'org.junit.platform:junit-platform-launcher'
+}
+
+test {
+	useJUnitPlatform()
+}
+
+processResources {
+	def version = project.version
+	def updateManifest = project.findProperty("update_manifest_url") ?: ""
+	inputs.property "version", version
+	inputs.property "updateManifest", updateManifest
+	filesMatching("fabric.mod.json") {
+		expand "version": version, "updateManifest": updateManifest
+	}
+}
+
+// Auto update: writes build/libs/update.json for the jar (version, Minecraft version, download url, SHA-256).
+// Upload the jar and update.json so that update_manifest_url points at this update.json and
+// update_download_url (with {file} replaced by the jar name) points at the jar. See README, "Auto update".
+def updateJsonTask = tasks.register("updateJson") {
+	def jarFile = tasks.named("jar").flatMap { it.archiveFile }
+	def out = layout.buildDirectory.file("libs/update.json")
+	def ver = project.version.toString()
+	def mc = project.minecraft_version
+	def urlTemplate = (project.findProperty("update_download_url") ?: "").toString()
+	inputs.file(jarFile)
+	outputs.file(out)
+	doLast {
+		def jar = jarFile.get().asFile
+		def sha = java.security.MessageDigest.getInstance("SHA-256").digest(jar.bytes).encodeHex().toString()
+		def url = urlTemplate.replace("{file}", jar.name).replace("{version}", ver)
+		out.get().asFile.text = groovy.json.JsonOutput.prettyPrint(groovy.json.JsonOutput.toJson([version: ver, minecraft: mc, url: url, sha256: sha])) + System.lineSeparator()
+	}
+}
+tasks.named("build") { dependsOn updateJsonTask }
+
+tasks.withType(JavaCompile).configureEach {
+	it.options.release = 25
+	it.options.encoding = 'UTF-8'
+}
+
+java {
+	withSourcesJar()
+	sourceCompatibility = JavaVersion.VERSION_25
+	targetCompatibility = JavaVersion.VERSION_25
+}
+
+jar {
+	from("LICENSE") { rename { "${it}_skyvisuals" } }
+}
+
+// Client game tests (separate "gametest" source set, not shipped in the mod jar):
+//   ./gradlew runClientGameTest   launches the client, creates a world and saves screenshots to build/run/clientGameTest/screenshots
+fabricApi {
+	configureTests {
+		createSourceSet = true
+		modId = "skyvisuals-gametest"
+		enableGameTests = false
+		enableClientGameTests = true
+		eula = true
+	}
+}

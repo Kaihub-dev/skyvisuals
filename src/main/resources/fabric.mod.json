@@ -1,0 +1,30 @@
+{
+	"schemaVersion": 1,
+	"id": "skyvisuals",
+	"version": "${version}",
+	"name": "Sky Visuals",
+	"description": "Client-side, visual-only overhaul: item animations, restyled chat, HUD/hotbar, custom skybox and motion blur.",
+	"authors": ["Sky Visuals contributors"],
+	"license": "MIT",
+	"icon": "assets/skyvisuals/icon.png",
+	"environment": "client",
+	"entrypoints": {
+		"client": ["dev.skyvisuals.SkyVisualsClient"],
+		"modmenu": ["dev.skyvisuals.compat.ModMenuIntegration"]
+	},
+	"mixins": [
+		{ "config": "skyvisuals.mixins.json", "environment": "client" }
+	],
+	"depends": {
+		"fabricloader": ">=0.20.1",
+		"minecraft": "~26.2",
+		"java": ">=25",
+		"fabric-api": "*"
+	},
+	"suggests": {
+		"modmenu": "*"
+	},
+	"custom": {
+		"skyvisuals:updateManifest": "${updateManifest}"
+	}
+}

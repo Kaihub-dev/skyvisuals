@@ -1,0 +1,11 @@
+{
+	"schemaVersion": 1,
+	"id": "skyvisuals-gametest",
+	"version": "1.0.0",
+	"name": "Sky Visuals client game tests",
+	"environment": "client",
+	"entrypoints": {
+		"fabric-client-gametest": ["dev.skyvisuals.gametest.VisualSmokeTest"]
+	},
+	"depends": { "skyvisuals": "*" }
+}
