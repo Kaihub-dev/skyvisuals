@@ -86,6 +86,9 @@ public final class Accessories {
 			.box(0, -7.4F, -4.4F, -1.4F, 2.8F, 3.6F, 2.8F).box(0, -7.4F, -0.8F, -1.4F, 0.8F, 0.6F, 2.8F).box(0, -5.4F, -0.8F, -1.4F, 0.8F, 0.6F, 2.8F)
 			.box(1, -6.8F, -3.4F, -1.5F, 0.5F, 0.8F, 0.15F).box(1, -5.6F, -3.4F, -1.5F, 0.5F, 0.8F, 0.15F).add();
 
+		// the vanilla fox around your neck: drawn from the game's own fox model and texture (NeckFox), so it has no blocks
+		ALL.put(NeckFox.ID, new Accessory(NeckFox.ID, "Vanilla Fox", Slot.SHOULDER, new int[] {0xFFE37C21, 0xFFF7F2EB, 0xFF4A3428}, null, List.of()));
+
 		for (DesignModels.Model m : DesignModels.ALL.values()) {
 			if (m.slot() == DesignModels.Slot.WINGS) continue;
 			ALL.put(m.id(), new Accessory(m.id(), m.name(), Slot.valueOf(m.slot().name()), m.palette(), m, List.of()));

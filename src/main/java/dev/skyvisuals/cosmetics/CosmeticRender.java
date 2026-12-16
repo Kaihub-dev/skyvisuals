@@ -40,6 +40,9 @@ public final class CosmeticRender {
 
 		void part(ModelPart part, PoseStack pose, RenderType type, int light);
 
+		/** A model posed from {@code state} when it is drawn. */
+		<S> void model(net.minecraft.client.model.Model<? super S> model, S state, PoseStack pose, RenderType type, int light);
+
 		/** Text centred at the pose origin, drawn in the pose's plane. */
 		void text(PoseStack pose, Component text, int color, int light);
 
@@ -53,6 +56,11 @@ public final class CosmeticRender {
 				@Override
 				public void part(ModelPart part, PoseStack pose, RenderType type, int light) {
 					collector.submitModelPart(part, pose, type, light, OverlayTexture.NO_OVERLAY, null);
+				}
+
+				@Override
+				public <S> void model(net.minecraft.client.model.Model<? super S> model, S state, PoseStack pose, RenderType type, int light) {
+					collector.submitModel(model, state, pose, type, light, OverlayTexture.NO_OVERLAY, 0, null);
 				}
 
 				@Override
@@ -216,7 +224,7 @@ public final class CosmeticRender {
 	 * An accessory on its model part: a designed one moves as designed, with its in-air motion added by {@code air}
 	 * (0..1) on the clock {@code spin} (see {@link DesignModels#airPose}); built-in shoulder buddies bob gently. A
 	 * designed shoulder buddy sits on top of the shoulder ({@code armor}: on top of a chestplate) and far enough out to
-	 * clear the head and a helmet.
+	 * clear the head and a helmet. The vanilla fox ({@link NeckFox}) lies around your neck.
 	 */
 	public static void accessory(Sink sink, PoseStack poseStack, PlayerModel model, String id, float ageInTicks, double spin, float air,
 			boolean armor, int light) {
@@ -224,7 +232,9 @@ public final class CosmeticRender {
 		if (a == null) return;
 		poseStack.pushPose();
 		(a.slot() == Accessories.Slot.HEAD ? model.head : model.body).translateAndRotate(poseStack);
-		if (a.design() != null) {
+		if (NeckFox.ID.equals(a.id())) {
+			NeckFox.draw(sink, poseStack, ageInTicks, air, armor, light);
+		} else if (a.design() != null) {
 			if (a.slot() == Accessories.Slot.SHOULDER) {
 				float[] seat = shoulderSeat(a.design().reach(), armor);
 				poseStack.translate(seat[0] / 16, seat[1] / 16, 0);

@@ -914,6 +914,18 @@ final class ExtraFeatureChecks {
 		ctx.runOnClient(mc -> mc.options.setCameraType(net.minecraft.client.CameraType.THIRD_PERSON_BACK));
 		ctx.waitTicks(5);
 		VisualSmokeTest.shot(ctx, "extra_39c_accessories_back");
+		// the vanilla fox worn around the neck, from behind and in front
+		check(ctx.computeOnClient(mc -> dev.skyvisuals.cosmetics.Accessories.ids(dev.skyvisuals.cosmetics.Accessories.Slot.SHOULDER)
+			.contains(dev.skyvisuals.cosmetics.NeckFox.ID)), "the vanilla fox is a buddy choice");
+		edit(ctx, cfg -> {
+			cfg.cosmetics.shoulder = dev.skyvisuals.cosmetics.NeckFox.ID;
+			cfg.cosmetics.lore = "";
+		});
+		ctx.waitTicks(5);
+		VisualSmokeTest.shot(ctx, "extra_39c2_neck_fox_back");
+		ctx.runOnClient(mc -> mc.options.setCameraType(net.minecraft.client.CameraType.THIRD_PERSON_FRONT));
+		ctx.waitTicks(5);
+		VisualSmokeTest.shot(ctx, "extra_39c3_neck_fox_front");
 		ctx.runOnClient(mc -> mc.options.setCameraType(net.minecraft.client.CameraType.FIRST_PERSON));
 		ctx.setScreen(() -> new dev.skyvisuals.ui.WardrobeScreen(null));
 		ctx.waitTicks(10);

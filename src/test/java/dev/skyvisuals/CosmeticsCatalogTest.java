@@ -14,6 +14,8 @@ class CosmeticsCatalogTest {
 		// A block's box UVs span 2*(w+d) by (d+h) pixels from (u, v); outside its 64-wide band they would pick up the
 		// next colour. Designed accessories are models instead and have no blocks.
 		for (Accessories.Accessory a : Accessories.ALL.values()) {
+			// the vanilla fox is the game's own model: neither blocks nor a design
+			if (a.id().equals(dev.skyvisuals.cosmetics.NeckFox.ID)) continue;
 			assertEquals(a.design() == null, !a.blocks().isEmpty(), a.id());
 			for (Accessories.Block b : a.blocks()) {
 				float uw = 2 * (b.w() + b.d()), vh = b.d() + b.h();
@@ -48,7 +50,7 @@ class CosmeticsCatalogTest {
 			String file = "/assets/skyvisuals/" + m.texture().getPath();
 			assertNotNull(getClass().getResource(file), file);
 		}
-		assertEquals(10, dev.skyvisuals.cosmetics.DesignModels.ids(dev.skyvisuals.cosmetics.DesignModels.Slot.SHOULDER).size());
+		assertEquals(15, dev.skyvisuals.cosmetics.DesignModels.ids(dev.skyvisuals.cosmetics.DesignModels.Slot.SHOULDER).size());
 	}
 
 	@Test

@@ -336,13 +336,7 @@ public final class WardrobeScreen extends Screen {
 			}
 			case WINGS -> {
 				var design = dev.skyvisuals.cosmetics.DesignModels.get(id);
-				if (design != null) {
-					swatches(g, design.palette(), x, y, s);
-					return;
-				}
-				Identifier tex = Cosmetics.texture("wings", id);
-				g.blit(tex, x + s / 2, y + 3, x + s - 2, y + s - 3, 0, 1, 0, 1);
-				g.blit(tex, x + 2, y + 3, x + s / 2, y + s - 3, 1, 0, 0, 1);
+				if (design != null) swatches(g, design.palette(), x, y, s);
 			}
 			case EXTRAS -> {
 				Identifier halo = SkyVisualsClient.id("textures/cosmetics/halo.png");
