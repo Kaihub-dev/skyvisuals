@@ -903,7 +903,7 @@ final class ExtraFeatureChecks {
 			cfg.cosmetics.cape = "AURORA";
 			cfg.cosmetics.wings = "NONE";
 			cfg.cosmetics.halo = false;
-			cfg.cosmetics.hat = "CROWN";
+			cfg.cosmetics.hat = "JESTER_HAT";
 			cfg.cosmetics.back = "JETPACK";
 			cfg.cosmetics.shoulder = "SLIME";
 			cfg.cosmetics.lore = "SkyBlock enjoyer";
@@ -931,7 +931,7 @@ final class ExtraFeatureChecks {
 				cfg.cosmetics.lore = "";
 				cfg.cosmetics.cape = dev.skyvisuals.cosmetics.AnimatedCapes.PIXEL.get(k);
 				cfg.cosmetics.wings = designWings.get(k % designWings.size());
-				cfg.cosmetics.hat = hats.get(hats.size() - 10 + k);
+				cfg.cosmetics.hat = hats.get(1 + k % (hats.size() - 1));
 				cfg.cosmetics.back = backs.get(backs.size() - 10 + k);
 				cfg.cosmetics.shoulder = buddies.get(buddies.size() - 10 + k);
 			});

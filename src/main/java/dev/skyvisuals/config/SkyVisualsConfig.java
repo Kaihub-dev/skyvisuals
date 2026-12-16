@@ -737,7 +737,9 @@ public final class SkyVisualsConfig {
 		if (cosmetics == null) cosmetics = new Cosmetics();
 		// wings that are no longer in the mod (the old flat and designed sets) fall back to none
 		if (cosmetics.wings == null || !dev.skyvisuals.cosmetics.Cosmetics.WINGS.contains(cosmetics.wings)) cosmetics.wings = "NONE";
-		if (cosmetics.hat == null) cosmetics.hat = "NONE";
+		// hats that are no longer in the mod (the old built-in and designed sets) fall back to none
+		if (cosmetics.hat == null || !"NONE".equals(cosmetics.hat) && (dev.skyvisuals.cosmetics.DesignModels.get(cosmetics.hat) == null
+			|| dev.skyvisuals.cosmetics.DesignModels.get(cosmetics.hat).slot() != dev.skyvisuals.cosmetics.DesignModels.Slot.HEAD)) cosmetics.hat = "NONE";
 		if (cosmetics.back == null) cosmetics.back = "NONE";
 		if (cosmetics.shoulder == null) cosmetics.shoulder = "NONE";
 		if (cosmetics.lore == null) cosmetics.lore = "";

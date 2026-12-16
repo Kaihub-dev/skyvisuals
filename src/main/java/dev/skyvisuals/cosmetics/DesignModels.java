@@ -188,14 +188,9 @@ public final class DesignModels {
 		};
 	}
 
-	/** A bone's own turn (degrees) and offset (pixels) at t, blended from idle to flying by {@code fly}. */
-	private static void local(Bone b, double t, float fly, float fold, double[] rot, double[] pos) {
-		for (int i = 0; i < 3; i++) {
-			rot[i] = b.rot()[i] + (b.parent() >= 0 ? fold * b.fold()[i] : 0);
-			pos[i] = 0;
-		}
-		if (fly < 1) add(b.idle(), t, 1 - fly, rot, pos);
-		if (fly > 0) add(b.fly(), t, fly, rot, pos);
+	/** Adds a bone's motion to its turn (degrees) and offset (pixels). */
+	private interface Motion {
+		void add(Bone b, double[] rot, double[] pos);
 	}
 
 	private static void add(Channel[] list, double t, double weight, double[] rot, double[] pos) {
@@ -212,12 +207,38 @@ public final class DesignModels {
 
 	/** {@link #pose(Model, double, float)} with wings folded by {@code fold} (0 spread as designed, 1 folded). */
 	public static float[][] pose(Model m, double t, float fly, float fold) {
+		return pose(m, fold, (b, rot, pos) -> {
+			if (fly < 1) add(b.idle(), t, 1 - fly, rot, pos);
+			if (fly > 0) add(b.fly(), t, fly, rot, pos);
+		});
+	}
+
+	/**
+	 * An accessory's pose: its idle motion at t seconds with its flying motion added on top while you are in the air.
+	 * Turns (saw channels) run on the clock {@code spin}, which only advances in the air, so a spinning part keeps its
+	 * place and winds down; every other flying channel is weighted by {@code air} (0..1).
+	 */
+	public static float[][] airPose(Model m, double t, double spin, float air) {
+		return pose(m, 0, (b, rot, pos) -> {
+			add(b.idle(), t, 1, rot, pos);
+			for (Channel c : b.fly()) {
+				if (c.shape() == Shape.SAW) (c.rotation() ? rot : pos)[c.axis()] += value(c, spin);
+				else (c.rotation() ? rot : pos)[c.axis()] += air * value(c, t);
+			}
+		});
+	}
+
+	private static float[][] pose(Model m, float fold, Motion motion) {
 		List<Bone> bones = m.bones();
 		float[][] out = new float[bones.size()][];
 		double[] rot = new double[3], pos = new double[3];
 		for (int i = 0; i < out.length; i++) {
 			Bone b = bones.get(i);
-			local(b, t, fly, fold, rot, pos);
+			for (int k = 0; k < 3; k++) {
+				rot[k] = b.rot()[k] + (b.parent() >= 0 ? fold * b.fold()[k] : 0);
+				pos[k] = 0;
+			}
+			motion.add(b, rot, pos);
 			float[] r = matrix(new float[] {(float) rot[0], (float) rot[1], (float) rot[2]});
 			if (b.parent() < 0 && fold > 0) r = times(folded(b.fold(), fold), r);
 			float[] pv = b.pivot();
@@ -291,12 +312,10 @@ public final class DesignModels {
 	}
 
 	/**
-	 * Draws a model on a part already placed on the pose stack: posed at {@code seconds} (flying share {@code fly},
-	 * wings folded by {@code fold}), scaled by {@code scale} about {@code scalePivot} in board space.
+	 * Draws a model on a part already placed on the pose stack, its bones posed as {@code bones} (see {@link #pose}),
+	 * scaled by {@code scale} about {@code scalePivot} in board space.
 	 */
-	public static void draw(CosmeticRender.Sink sink, PoseStack poseStack, Model m, double seconds, float fly, float fold,
-			float scale, float[] scalePivot, int light) {
-		float[][] bones = pose(m, seconds, fly, fold);
+	public static void draw(CosmeticRender.Sink sink, PoseStack poseStack, Model m, float[][] bones, float scale, float[] scalePivot, int light) {
 		poseStack.pushPose();
 		toBoardSpace(poseStack, m.slot());
 		if (scale != 1) {

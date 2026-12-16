@@ -19,7 +19,7 @@ import java.util.Map;
 
 /**
  * 3D accessories made of coloured blocks: hats on the head, items on the back and little buddies on the right
- * shoulder. The first few are built in code and coloured from a palette texture made at runtime (colour i is a solid
+ * shoulder. Hats are all designed. The first few back items and buddies are built in code and coloured from a palette texture made at runtime (colour i is a solid
  * band, and a block of colour i takes its UVs from that band). The designed ones are {@link DesignModels}, drawn and
  * animated as designed.
  */
@@ -58,28 +58,6 @@ public final class Accessories {
 	}
 
 	static {
-		// ---- hats (head: x -4..4, y -8..0, z -4..4, the face is at -z) ----
-		of("TOP_HAT", "Top Hat", Slot.HEAD, 0xFF1E1E24, 0xFFB23A48)
-			.box(0, -5.5F, -8.6F, -5.5F, 11, 1, 11).box(0, -3.5F, -15.5F, -3.5F, 7, 7, 7).box(1, -3.6F, -10.2F, -3.6F, 7.2F, 1.4F, 7.2F).add();
-		of("CROWN", "Crown", Slot.HEAD, 0xFFF2C230, 0xFFE0344A, 0xFF3FA9F5)
-			.box(0, -4.6F, -10, -4.6F, 9.2F, 2, 0.6F).box(0, -4.6F, -10, 4, 9.2F, 2, 0.6F)
-			.box(0, -4.6F, -10, -4.6F, 0.6F, 2, 9.2F).box(0, 4, -10, -4.6F, 0.6F, 2, 9.2F)
-			.box(0, -4.6F, -12, -4.6F, 1.2F, 2, 0.6F).box(0, -0.6F, -12.6F, -4.6F, 1.2F, 2.6F, 0.6F).box(0, 3.4F, -12, -4.6F, 1.2F, 2, 0.6F)
-			.box(0, -4.6F, -12, 4, 1.2F, 2, 0.6F).box(0, -0.6F, -12.6F, 4, 1.2F, 2.6F, 0.6F).box(0, 3.4F, -12, 4, 1.2F, 2, 0.6F)
-			.box(1, -0.7F, -9.6F, -4.9F, 1.4F, 1.2F, 0.4F).box(2, -3.2F, -9.5F, -4.8F, 1, 1, 0.3F).box(2, 2.2F, -9.5F, -4.8F, 1, 1, 0.3F).add();
-		of("CAT_EARS", "Cat Ears", Slot.HEAD, 0xFF2B2B33, 0xFFF4A6C8)
-			.box(0, -3.9F, -10.6F, -0.6F, 2.4F, 2.6F, 1.2F).box(1, -3.4F, -10, -0.75F, 1.4F, 1.6F, 0.2F)
-			.box(0, 1.5F, -10.6F, -0.6F, 2.4F, 2.6F, 1.2F).box(1, 2, -10, -0.75F, 1.4F, 1.6F, 0.2F).add();
-		of("HEADPHONES", "Headphones", Slot.HEAD, 0xFF26262E, 0xFF4DD4E8)
-			.box(0, -4.7F, -9.3F, -0.8F, 9.4F, 1, 1.6F).box(0, -4.9F, -9.3F, -0.8F, 0.6F, 4.5F, 1.6F).box(0, 4.3F, -9.3F, -0.8F, 0.6F, 4.5F, 1.6F)
-			.box(1, -5.7F, -5.2F, -1.8F, 1.4F, 3.4F, 3.6F).box(1, 4.3F, -5.2F, -1.8F, 1.4F, 3.4F, 3.6F).add();
-		of("PARTY_HAT", "Party Hat", Slot.HEAD, 0xFFFF6FA5, 0xFFFFD54F, 0xFFFFFFFF)
-			.box(0, -3, -10, -3, 6, 2, 6).box(1, -2.2F, -12, -2.2F, 4.4F, 2, 4.4F).box(0, -1.4F, -14, -1.4F, 2.8F, 2, 2.8F)
-			.box(1, -0.7F, -15.8F, -0.7F, 1.4F, 1.8F, 1.4F).box(2, -0.9F, -17, -0.9F, 1.8F, 1.3F, 1.8F).add();
-		of("DEVIL_HORNS", "Devil Horns", Slot.HEAD, 0xFFB3202A, 0xFF6E0F16)
-			.box(0, -4.3F, -10, -1, 1.8F, 2.4F, 1.8F).box(0, -4.9F, -11.8F, -0.8F, 1.3F, 2.2F, 1.4F).box(1, -5.3F, -13.4F, -0.6F, 0.9F, 1.8F, 1)
-			.box(0, 2.5F, -10, -1, 1.8F, 2.4F, 1.8F).box(0, 3.6F, -11.8F, -0.8F, 1.3F, 2.2F, 1.4F).box(1, 4.4F, -13.4F, -0.6F, 0.9F, 1.8F, 1).add();
-
 		// ---- back (body: x -4..4, y 0..12, z -2..2, the back is at +z) ----
 		of("BACKPACK", "Backpack", Slot.BACK, 0xFF8A5A34, 0xFF6B4426, 0xFFD9B44A)
 			.box(0, -3.5F, 1, 2.1F, 7, 8, 3).box(1, -3.6F, 0.8F, 4.9F, 7.2F, 3.4F, 0.5F).box(1, -2.5F, 5.5F, 5, 5, 3, 0.7F)

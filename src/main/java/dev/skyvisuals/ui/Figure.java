@@ -172,7 +172,7 @@ public final class Figure {
 				0, dev.skyvisuals.cosmetics.CosmeticRender.wingFold(false, false, false, false), o.time(), light);
 		}
 		if (o.halo()) dev.skyvisuals.cosmetics.CosmeticRender.halo(sink, pose, body.head, o.time());
-		for (String id : new String[] {o.hat(), o.back(), o.shoulder()}) dev.skyvisuals.cosmetics.CosmeticRender.accessory(sink, pose, body, id, o.time(), armor, light);
+		for (String id : new String[] {o.hat(), o.back(), o.shoulder()}) dev.skyvisuals.cosmetics.CosmeticRender.accessory(sink, pose, body, id, o.time(), 0, 0, armor, light);
 	}
 
 	private static void armor(PlayerModel body, Worn worn, PoseStack pose, SubmitNodeCollector buffers) {

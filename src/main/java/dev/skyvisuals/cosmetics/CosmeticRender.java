@@ -190,7 +190,8 @@ public final class CosmeticRender {
 		poseStack.pushPose();
 		body.translateAndRotate(poseStack);
 		float breathe = BREATHE * Mth.sin(ageInTicks * 0.07F * speed) * (1 - fly);
-		DesignModels.draw(sink, poseStack, design, ageInTicks / 20.0 * speed, fly, Mth.clamp(fold + breathe, 0, 1), size * DESIGN_WING_SCALE, WING_PIVOT, glow ? FULL_BRIGHT : light);
+		float[][] bones = DesignModels.pose(design, ageInTicks / 20.0 * speed, fly, Mth.clamp(fold + breathe, 0, 1));
+		DesignModels.draw(sink, poseStack, design, bones, size * DESIGN_WING_SCALE, WING_PIVOT, glow ? FULL_BRIGHT : light);
 		poseStack.popPose();
 	}
 
@@ -212,11 +213,13 @@ public final class CosmeticRender {
 	// ---- accessories ------------------------------------------------------------------------------------------
 
 	/**
-	 * An accessory on its model part: a designed one moves as designed; built-in shoulder buddies bob gently. A designed
-	 * shoulder buddy sits on top of the shoulder ({@code armor}: on top of a chestplate) and far enough out to clear the
-	 * head and a helmet.
+	 * An accessory on its model part: a designed one moves as designed, with its in-air motion added by {@code air}
+	 * (0..1) on the clock {@code spin} (see {@link DesignModels#airPose}); built-in shoulder buddies bob gently. A
+	 * designed shoulder buddy sits on top of the shoulder ({@code armor}: on top of a chestplate) and far enough out to
+	 * clear the head and a helmet.
 	 */
-	public static void accessory(Sink sink, PoseStack poseStack, PlayerModel model, String id, float ageInTicks, boolean armor, int light) {
+	public static void accessory(Sink sink, PoseStack poseStack, PlayerModel model, String id, float ageInTicks, double spin, float air,
+			boolean armor, int light) {
 		Accessories.Accessory a = Accessories.get(id);
 		if (a == null) return;
 		poseStack.pushPose();
@@ -226,12 +229,21 @@ public final class CosmeticRender {
 				float[] seat = shoulderSeat(a.design().reach(), armor);
 				poseStack.translate(seat[0] / 16, seat[1] / 16, 0);
 			}
-			DesignModels.draw(sink, poseStack, a.design(), ageInTicks / 20.0, 0, 0, 1, null, light);
+			DesignModels.draw(sink, poseStack, a.design(), DesignModels.airPose(a.design(), ageInTicks / 20.0, spin, air), 1, null, light);
 		} else {
 			if (a.slot() == Accessories.Slot.SHOULDER) poseStack.translate(0, Mth.sin(ageInTicks * 0.12F) * 0.02F, 0);
 			sink.part(Accessories.model(a), poseStack, RenderTypes.entityCutout(Accessories.palette(a)), light);
 		}
 		poseStack.popPose();
+	}
+
+	/**
+	 * How far an accessory's in-air motion is on (0..1) {@code seconds} later: it picks up within a few ticks of leaving
+	 * the ground and winds down over about a second after landing. Pure (unit-tested).
+	 */
+	public static float airShare(float share, boolean airborne, float seconds) {
+		float target = airborne ? 1 : 0;
+		return target + (share - target) * (float) Math.exp(-seconds / (airborne ? 0.12F : 0.5F));
 	}
 
 	/** Head side with the hat layer and with a helmet, shoulder top over the sleeve and over a chestplate (pixels). */

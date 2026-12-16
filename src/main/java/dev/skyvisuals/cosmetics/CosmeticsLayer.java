@@ -22,7 +22,10 @@ public final class CosmeticsLayer extends RenderLayer<AvatarRenderState, PlayerM
 	private float fly;
 	/** How far the designed wings are folded (see {@link CosmeticRender#wingFold}), eased over half a second. */
 	private float fold = 0.4F;
-	private long flyAt;
+	/** How far the accessories' in-air motion is on (see {@link CosmeticRender#airShare}) and its clock in seconds. */
+	private float air;
+	private double airSeconds;
+	private long lastAt;
 
 	public CosmeticsLayer(RenderLayerParent<AvatarRenderState, PlayerModel> parent) {
 		super(parent);
@@ -34,26 +37,31 @@ public final class CosmeticsLayer extends RenderLayer<AvatarRenderState, PlayerM
 		SkyVisualsConfig.Cosmetics c = Cosmetics.cfg();
 		CosmeticRender.Sink sink = CosmeticRender.Sink.of(collector);
 		PlayerModel model = getParentModel();
+		var player = Minecraft.getInstance().player;
+		long now = net.minecraft.util.Util.getMillis();
+		float seconds = Math.min(0.25F, (now - lastAt) / 1000F);
+		lastAt = now;
 		if (Cosmetics.clothCape() && state.showCape && !state.chestEquipment.is(Items.ELYTRA) && Cosmetics.CAPE.started()) {
 			Identifier tex = Cosmetics.capeTexture();
 			if (tex != null) CosmeticRender.cape(sink, poseStack, model.body, tex, Cosmetics.capeTextureSize(), capePoints(state), chestArmor(state), light);
 		}
 		if (!Cosmetics.NONE.equals(c.wings) && Cosmetics.WINGS.contains(c.wings)) {
-			var player = Minecraft.getInstance().player;
 			boolean flying = player != null && (player.getAbilities().flying || player.isFallFlying());
 			boolean falling = player != null && !player.onGround() && player.getDeltaMovement().y < -0.45;
 			boolean sprinting = player != null && player.isSprinting();
 			boolean moving = player != null && player.getDeltaMovement().horizontalDistanceSqr() > 0.002;
-			long now = net.minecraft.util.Util.getMillis();
-			float step = Math.min(1, (now - flyAt) / 250F);
-			flyAt = now;
+			float step = seconds * 4;
 			fly += ((flying || falling ? 1 : 0) - fly) * step;
 			fold += (CosmeticRender.wingFold(flying, falling, sprinting, moving) - fold) * step * 0.5F;
 			CosmeticRender.wings(sink, poseStack, model.body, c.wings, c.wingSize, c.wingSpeed, c.wingsGlow, fly, fold,
 				state.ageInTicks, light);
 		}
 		if (c.halo) CosmeticRender.halo(sink, poseStack, model.head, state.ageInTicks);
-		for (String id : new String[] {c.hat, c.back, c.shoulder}) CosmeticRender.accessory(sink, poseStack, model, id, state.ageInTicks, chestArmor(state), light);
+		boolean airborne = player != null && !player.onGround() && !player.isInWater() && !player.isPassenger() && !player.onClimbable();
+		air = CosmeticRender.airShare(air, airborne, seconds);
+		airSeconds += seconds * air;
+		for (String id : new String[] {c.hat, c.back, c.shoulder})
+			CosmeticRender.accessory(sink, poseStack, model, id, state.ageInTicks, airSeconds, air, chestArmor(state), light);
 		CosmeticRender.lore(sink, poseStack, model.head, c.lore, c.loreColor, Minecraft.getInstance().gameRenderer.mainCamera().rotation(), Accessories.get(c.hat) != null, light);
 	}
 

@@ -37,11 +37,13 @@ class CosmeticsCatalogTest {
 
 	@Test
 	void designedAccessoriesLoadIntoEverySlot() {
-		for (String id : new String[] {"WIZARD_HAT", "CHEFS_HAT", "MUSHROOM_CAP", "TREASURE_CHEST", "DIAMOND_TOOLS", "BABY_AXOLOTL", "MINI_CREEPER"})
+		for (String id : new String[] {"PROPELLER_CAP", "JESTER_HAT", "CLOCKWORK_TOP_HAT", "TREASURE_CHEST", "DIAMOND_TOOLS", "BABY_AXOLOTL", "MINI_CREEPER"})
 			assertNotNull(Accessories.get(id), id);
-		for (Accessories.Slot slot : Accessories.Slot.values()) assertTrue(Accessories.ids(slot).size() >= 14, slot + " has the designs");
-		assertEquals(Accessories.Slot.HEAD, Accessories.get("WIZARD_HAT").slot());
-		assertEquals("Chef’s Hat", Accessories.get("CHEFS_HAT").name());
+		assertEquals(java.util.List.of("NONE", "PROPELLER_CAP", "JESTER_HAT", "STAR_CIRCLET", "BUNNY_EARS", "CLOCKWORK_TOP_HAT"),
+			Accessories.ids(Accessories.Slot.HEAD), "only the new hats ship");
+		for (Accessories.Slot slot : java.util.List.of(Accessories.Slot.BACK, Accessories.Slot.SHOULDER)) assertTrue(Accessories.ids(slot).size() >= 14, slot + " has the designs");
+		assertEquals(Accessories.Slot.HEAD, Accessories.get("JESTER_HAT").slot());
+		assertEquals("Clockwork Top Hat", Accessories.get("CLOCKWORK_TOP_HAT").name());
 		for (var m : dev.skyvisuals.cosmetics.DesignModels.ALL.values()) {
 			String file = "/assets/skyvisuals/" + m.texture().getPath();
 			assertNotNull(getClass().getResource(file), file);
