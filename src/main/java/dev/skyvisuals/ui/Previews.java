@@ -494,7 +494,7 @@ final class Previews {
 			g.text(font, "Off", st.cx() - font.width("Off") / 2, st.cy() - 4, 0xFFFFFFFF, true);
 		}
 		facts.add(new Fact("Custom menu", onOff(m.enabled)));
-		facts.add(new Fact("Quick join", m.quickJoinAddress.isBlank() ? "None" : m.quickJoinAddress));
+		facts.add(new Fact("Join button", m.quickJoinServer.isBlank() ? "None" : m.quickJoinServer));
 		facts.add(new Fact("Vanilla button", onOff(m.showVanillaButton)));
 	}
 

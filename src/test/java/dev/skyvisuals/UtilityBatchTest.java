@@ -64,10 +64,11 @@ class UtilityBatchTest {
 		assertEquals("Jeb_", NameMenu.senderName("<Jeb_> vanilla chat"));
 		assertNull(NameMenu.senderName("You dug out a Griffin Burrow! (1/4)"));
 		assertNull(NameMenu.senderName("-----------------------------"));
-		assertEquals("/p invite Steve", NameMenu.command(NameMenu.Entry.INVITE, "Steve"));
-		assertEquals("/msg Steve ", NameMenu.command(NameMenu.Entry.MESSAGE, "Steve"));
-		assertEquals("/viewprofile Steve", NameMenu.command(NameMenu.Entry.PROFILE, "Steve"));
-		assertEquals("/ignore add Steve", NameMenu.command(NameMenu.Entry.IGNORE, "Steve"));
+		assertEquals("/p invite Steve", NameMenu.command(NameMenu.Entry.INVITE, "Steve", true));
+		assertEquals("/msg Steve ", NameMenu.command(NameMenu.Entry.MESSAGE, "Steve", true));
+		assertEquals("/sbpv pv Steve", NameMenu.command(NameMenu.Entry.PROFILE, "Steve", true), "SkyBlock Profile Viewer works outside lobbies");
+		assertEquals("/viewprofile Steve", NameMenu.command(NameMenu.Entry.PROFILE, "Steve", false), "without it: Hypixel's lobby command");
+		assertEquals("/ignore add Steve", NameMenu.command(NameMenu.Entry.IGNORE, "Steve", true));
 	}
 
 	@Test

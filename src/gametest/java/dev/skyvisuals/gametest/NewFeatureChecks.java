@@ -94,6 +94,20 @@ final class NewFeatureChecks {
 		ctx.setScreen(() -> new ChatScreen("", false));
 		ctx.waitTicks(2);
 		VisualSmokeTest.shot(ctx, "chat_00_party_tab_hypixel_format");
+		// Typing in the Party tab goes to party chat; Public sends as typed. The history keeps what was typed.
+		String[] outgoing = {""};
+		net.fabricmc.fabric.api.client.message.v1.ClientSendMessageEvents.COMMAND.register(cmd -> outgoing[0] = "/" + cmd);
+		net.fabricmc.fabric.api.client.message.v1.ClientSendMessageEvents.CHAT.register(msg -> outgoing[0] = msg);
+		ctx.runOnClient(mc -> ((ChatScreen) mc.gui.screen()).handleChatInput("hello tab", true));
+		ctx.waitTicks(2);
+		check("/pc hello tab".equals(outgoing[0]), "a line typed in the Party tab is sent as /pc (" + outgoing[0] + ")");
+		check(ctx.computeOnClient(mc -> mc.gui.hud.getChat().getRecentChat().getLast().equals("hello tab")), "chat history keeps the typed line");
+		ctx.runOnClient(mc -> ChatTabs.select(ChatTabs.Tab.PUBLIC));
+		ctx.setScreen(() -> new ChatScreen("", false));
+		ctx.waitTicks(2);
+		ctx.runOnClient(mc -> ((ChatScreen) mc.gui.screen()).handleChatInput("hello all", true));
+		ctx.waitTicks(2);
+		check("hello all".equals(outgoing[0]), "the Public tab sends as typed (" + outgoing[0] + ")");
 		ctx.setScreen(() -> null);
 		ctx.runOnClient(mc -> ChatTabs.select(ChatTabs.Tab.ALL));
 

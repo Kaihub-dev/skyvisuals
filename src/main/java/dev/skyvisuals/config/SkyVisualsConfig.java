@@ -330,8 +330,12 @@ public final class SkyVisualsConfig {
 	/** Custom title screen. */
 	public static final class MainMenu {
 		public boolean enabled = true;
-		/** Shown as a "Join" button when not blank, e.g. "mc.hypixel.net". */
-		public String quickJoinAddress = "";
+		/**
+		 * The Join button joins the multiplayer list entry with this address (its saved settings included), or the
+		 * address itself when the list has no such entry. Empty hides the button.
+		 */
+		public String quickJoinServer = dev.skyvisuals.ui.QuickJoin.DEFAULT_SERVER;
+		/** Button text after "Join"; empty uses the server list name. */
 		public String quickJoinName = "Hypixel";
 		public boolean showVanillaButton = true;
 	}
@@ -557,6 +561,8 @@ public final class SkyVisualsConfig {
 		public boolean unlimitedHistory = true;
 		public boolean roundedInput = false;
 		public boolean tabsEnabled = false;
+		/** Typing in the Party / Guild / Messages tab sends to that chat (/pc, /gc, /msg). */
+		public boolean tabsSendToChannel = true;
 		/** Right-click a chat line (chat open) to copy it. */
 		public boolean copyOnRightClick = true;
 		/** Ctrl+F with chat open: type to show only matching lines. */
@@ -789,7 +795,7 @@ public final class SkyVisualsConfig {
 		while (sb.shortcuts.size() < SHORTCUT_COUNT) sb.shortcuts.add(defaults.get(sb.shortcuts.size()));
 		while (sb.shortcuts.size() > SHORTCUT_COUNT) sb.shortcuts.removeLast();
 
-		if (mainMenu.quickJoinAddress == null) mainMenu.quickJoinAddress = "";
+		if (mainMenu.quickJoinServer == null) mainMenu.quickJoinServer = "";
 		if (mainMenu.quickJoinName == null) mainMenu.quickJoinName = "";
 
 		ItemAnimation a = itemAnimation;

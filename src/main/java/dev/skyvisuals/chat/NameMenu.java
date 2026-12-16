@@ -3,6 +3,7 @@ package dev.skyvisuals.chat;
 import dev.skyvisuals.SkyVisualsClient;
 import dev.skyvisuals.commands.CommandSender;
 import dev.skyvisuals.render.Draw;
+import net.fabricmc.loader.api.FabricLoader;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
@@ -14,8 +15,12 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 /**
- * Click a player's chat line (chat open) for a small menu: party invite, message, SkyBlock profile, ignore, copy
- * name. Nothing is sent until you click an entry. Lines with their own click action (links, buttons) keep it.
+ * Click or right-click a player's chat line (chat open) for a small menu: party invite, message, SkyBlock profile,
+ * ignore, copy name, copy message. Nothing is sent until you click an entry. A left click on something with its own
+ * click action (links, buttons) keeps that action.
+ * <p>
+ * "View profile" opens the SkyBlock profile viewer: {@code /sbpv pv <name>} with SkyBlock Profile Viewer installed
+ * (works everywhere), else Hypixel's {@code /viewprofile <name>} (lobbies only).
  */
 public final class NameMenu {
 	/** Who sent a chat line: channel prefix, SkyBlock level, symbols and rank are skipped. */
@@ -24,11 +29,14 @@ public final class NameMenu {
 			+ "([A-Za-z0-9_]{2,16})(?: \\[[^\\]]+\\])?(?::| joined| left| has )");
 	private static final Pattern VANILLA = Pattern.compile("^<([A-Za-z0-9_]{2,16})> ");
 
+	/** Mod id of SkyBlock Profile Viewer, which adds the client command {@code /sbpv pv <name>}. */
+	private static final String PROFILE_VIEWER_MOD = "skyblockpv";
 	private static final int ROW = 13;
 	private static final int WIDTH = 110;
 
 	public enum Entry {
-		INVITE("Party invite"), MESSAGE("Message"), PROFILE("View profile"), IGNORE("Ignore"), COPY("Copy name");
+		INVITE("Party invite"), MESSAGE("Message"), PROFILE("View profile"), IGNORE("Ignore"), COPY("Copy name"),
+		COPY_LINE("Copy message");
 
 		public final String label;
 
@@ -39,6 +47,7 @@ public final class NameMenu {
 
 	private static final List<Entry> ENTRIES = List.of(Entry.values());
 	private static @Nullable String name;
+	private static String line = "";
 	private static int menuX, menuY;
 
 	private NameMenu() {}
@@ -67,6 +76,7 @@ public final class NameMenu {
 		Minecraft mc = Minecraft.getInstance();
 		if (who == null || (mc.player != null && who.equalsIgnoreCase(mc.player.getGameProfile().name()))) return false;
 		name = who;
+		line = plainLine.strip();
 		menuX = (int) Math.min(x, screenWidth - WIDTH - 2);
 		menuY = (int) Math.min(y, screenHeight - height() - 18);
 		return true;
@@ -101,11 +111,11 @@ public final class NameMenu {
 		if (mx < menuX || mx >= menuX + WIDTH || my < menuY + 16) return true;
 		int i = (int) ((my - menuY - 16) / ROW);
 		if (i < 0 || i >= ENTRIES.size()) return true;
-		run(ENTRIES.get(i), who, input);
+		run(ENTRIES.get(i), who, input, line);
 		return true;
 	}
 
-	static void run(Entry entry, String who, EditBox input) {
+	static void run(Entry entry, String who, EditBox input, String plainLine) {
 		switch (entry) {
 			case INVITE, PROFILE, IGNORE -> CommandSender.send(command(entry, who));
 			case MESSAGE -> {
@@ -113,17 +123,23 @@ public final class NameMenu {
 				input.setFocused(true);
 			}
 			case COPY -> Minecraft.getInstance().keyboardHandler.setClipboard(who);
+			case COPY_LINE -> Minecraft.getInstance().keyboardHandler.setClipboard(plainLine);
 		}
 	}
 
 	/** The command (or for MESSAGE, the chat text) an entry uses. */
 	public static String command(Entry entry, String who) {
+		return command(entry, who, FabricLoader.getInstance().isModLoaded(PROFILE_VIEWER_MOD));
+	}
+
+	/** Pure rule, exposed for tests: {@code profileViewer} = SkyBlock Profile Viewer (/sbpv) is installed. */
+	public static String command(Entry entry, String who, boolean profileViewer) {
 		return switch (entry) {
 			case INVITE -> "/p invite " + who;
 			case MESSAGE -> "/msg " + who + " ";
-			case PROFILE -> "/viewprofile " + who;
+			case PROFILE -> profileViewer ? "/sbpv pv " + who : "/viewprofile " + who;
 			case IGNORE -> "/ignore add " + who;
-			case COPY -> who;
+			case COPY, COPY_LINE -> who;
 		};
 	}
 }

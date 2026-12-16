@@ -21,15 +21,17 @@ custom sky preset is on). Turn them off to get vanilla behaviour back.
 
 1. Install **Fabric Loader 0.20.1** (or newer) for Minecraft **26.2** (<https://fabricmc.net/use/>).
 2. Put **Fabric API 0.161.0+26.2** (or a newer 26.2 build) in `mods/`.
-3. Put `skyvisuals-1.0.40.jar` in `mods/`. Java 25 or newer is required.
+3. Put `skyvisuals-1.0.46.jar` in `mods/` (from the [latest release](https://github.com/Kaihub-dev/skyvisuals/releases/latest)).
+   Java 25 or newer is required. Later versions install themselves (see [Auto update](#auto-update)).
 4. Optional: **Mod Menu** (20.x for 26.2) adds a "Configure" button. The mod works without it.
 
-Open the settings with **Right Shift** (rebindable under Controls > Key Binds > Sky Visuals).
+Open the settings with **Right Shift** (rebindable under Controls > Key Binds > Sky Visuals) or the chat command
+`/visuals` (aliases `/sv` and `/skyvisuals`; the older `/visual` still works).
 
 ## Building
 
 ```
-./gradlew build                 # compiles, runs unit tests, writes build/libs/skyvisuals-1.0.17.jar
+./gradlew build                 # compiles, runs unit tests, writes build/libs/skyvisuals-<mod_version>.jar and update.json
 ./gradlew runClient             # dev client
 ./gradlew runClient -PsvAudit   # starts the client, force-applies every mixin, logs the result, quits
 ./gradlew runClientGameTest     # real client: creates a world, exercises every feature, saves screenshots
@@ -88,6 +90,7 @@ fatigue); `ignoreHaste` drops only the haste term. Real attacks, cooldown and mi
 | `unlimitedHistory` | true | Keep up to 20,000 messages instead of vanilla's 100 |
 | `roundedInput` | false | Rounded chat input box |
 | `tabsEnabled` | false | All / Messages / Party / Public / Guild tabs while chat is open |
+| `tabsSendToChannel` | true | With tabs on, what you type goes to the selected tab's chat: Party `/pc`, Guild `/gc`, Messages `/msg` to the last private conversation (`/r` before there is one). All and Public send as typed (no `/ac`); commands are never changed. A label above the input shows where the line goes |
 | `accentColor` | `#FF5B5470` | Selected tab color |
 | `emotes` | false | Shortcuts like `o/`, `:shrug:`, `<3`, `:tableflip:` in messages you send (and in /pc, /gc, /ac, /msg) become the MVP++ emote text. Whole words only, so links stay intact |
 | `customEmotes` | "" | Your own: `shortcut=text; shortcut=text` |
@@ -157,8 +160,9 @@ draws locally.
 
 | Option | Default | Effect |
 |---|---|---|
-| `enabled` | false | Replaces the title screen with a themed one: animated sky gradient with stars and clouds, Singleplayer, Multiplayer, Mods (with Mod Menu), Sky Visuals, Options, Quit |
-| `quickJoinAddress`, `quickJoinName` | empty, `Hypixel` | Shows a "Join ..." button for this server address |
+| `enabled` | true | Replaces the title screen with a themed one: animated sky gradient with stars and clouds, Singleplayer, Multiplayer, Join (see below), Mods (with Mod Menu), Sky Visuals, Options, Quit |
+| `quickJoinServer` | `mc.hypixel.net` | The Join button joins this server's entry from your multiplayer list, with its saved settings (resource pack choice). Pick any entry of your list in the settings; empty hides the button. Without a matching entry it joins the address directly |
+| `quickJoinName` | `Hypixel` | Text after "Join"; empty uses the name from the server list |
 | `showVanillaButton` | true | "Vanilla menu" shows the original title screen until the game restarts |
 
 **Account switcher** (1.0.39): click your name tag under your character. Click an account to switch to it. "Add
@@ -214,7 +218,7 @@ The helpers read only what the client already shows. The boxes are depth-tested,
 | `visuals.clickSound`, `clickVolume` | Vanilla, 1 | Menu button click: Vanilla, Off, Soft click, Wooden button, Tick, Pling, Bell or Chime, at a chosen volume |
 | `skyblock.itemRenames` | false | Hover an item in a menu and press N: your own name for it, shown only to you (`&` colour codes work; empty = real name). SkyBlock items are matched by their uuid, others by type and name |
 | `skyblock.tooltipCopy` | false | Hover an item in a menu and press K: its tooltip is copied to the clipboard as a picture (cut from the screen) |
-| `chat.nameMenu` | false | With chat open, click a player's line: party invite, message, view profile (`/viewprofile`), ignore (`/ignore add`), copy name. Nothing is sent until you pick one; lines with their own click action keep it |
+| `chat.nameMenu` | false | With chat open, click or right-click a player's line: party invite, message, view profile (`/sbpv pv <name>` with SkyBlock Profile Viewer installed, else Hypixel's lobby-only `/viewprofile`), ignore (`/ignore add`), copy name, copy message. Nothing is sent until you pick one; a left click on something with its own click action keeps it |
 | `skyblock.dianaHelper` | false | **Risky.** Mythological Ritual: each Ancestral Spade use draws a guess line (from its lava drip particles) through walls; where two lines from different spots cross is marked as the burrow guess. Digging a burrow clears them |
 
 **Share code** (About page): "Copy my settings" puts all settings on the clipboard as one line starting with `SV1:`;
@@ -354,7 +358,7 @@ they rest half folded, fold back while you walk or sprint and spread into their 
 ### Compatibility check
 
 `./gradlew runClientGameTest -PwithCompat` runs every in-game check with the jars in `compat/` (Sodium 0.9.2, Lithium
-0.24.7, EntityCulling 1.12.2 for 26.1.2, from Modrinth, SHA-512 checked). All checks pass. Screenshots in that run use
+0.24.7, EntityCulling 1.12.2, from Modrinth, SHA-512 checked; last run on 26.1.2, put 26.2 builds in `compat/` to re-run). Screenshots in that run use
 the game's F2 key, because the test framework's own screenshot frame is not allowed by Sodium.
 
 ## Party commands
@@ -410,14 +414,24 @@ plain text in `config/skyvisuals.json` and shown masked in the settings.
 ## Auto update
 
 Sky Visuals can update itself on every computer it is installed on. The jar carries the address of a small
-`update.json`; at startup the game fetches it (https only), and when it lists a newer version for the same Minecraft
-version it downloads the jar next to the current one as `skyvisuals-<version>.jar.pending` (Fabric ignores that name),
-checks it (SHA-256 from `update.json`, mod id `skyvisuals` and the promised version inside the jar) and shows a
-notice. When you close the game the old jar is removed and the new one renamed into place (on Windows a hidden
-PowerShell helper waits for the game to exit, because a loaded jar cannot be replaced while it runs). If that swap does
-not happen, the next start schedules it again. Nothing is installed when a check fails. Settings (About page): *Check
-for updates*, *Install updates automatically* (off = notice only), *Update address* (empty = the one built in), *Check
-now*, and the last status.
+`update.json`; the game fetches it (https only) at startup and every 3 hours while it runs. When it lists a newer
+version for the same Minecraft version it downloads the jar next to the current one as
+`skyvisuals-<version>.jar.pending` (Fabric ignores that name), checks it (SHA-256 from `update.json`, mod id
+`skyvisuals` and the promised version inside the jar) and shows a notice. Only the newest download is kept.
+
+Installing happens after the game has ended:
+
+- **Windows**: a loaded jar cannot be replaced while the game runs, so as soon as an update is waiting a hidden
+  PowerShell helper starts and waits for this game process to end (a normal close, a crash or "Stop" in the launcher).
+  It then moves every `skyvisuals*.jar` in the mods folder aside, renames the newest `.pending` download to
+  `skyvisuals-<version>.jar` and deletes the old jars. If a jar is still in use (the game was started again right away)
+  every file is put back and the next close installs it. Two versions are never left installed side by side.
+- **Linux / macOS**: the same swap runs while the game shuts down.
+
+At the next start, leftovers (unfinished downloads, outdated `.pending` files, `.jar.old` backups) are cleaned up and a
+waiting update is armed again. Nothing is installed when a check fails. Settings (About page): *Check for updates*,
+*Install updates automatically* (off = notice only), *Update address* (empty = the one built in), *Check now*, and the
+last status.
 
 Publishing an update:
 
@@ -435,7 +449,7 @@ broken or wrong downloads, not against someone who can change `update.json` itse
 
 ## Settings screen
 
-Custom screen built on the 26.1.2 screen system (no Cloth Config). Sidebar with search (matches across all
+Custom screen built on the 26.2 screen system (no Cloth Config). Sidebar with search (matches across all
 categories), categories, scrollable controls (pill toggles, sliders with click-to-type values, dropdowns, an
 HSV + alpha color picker with hex field, validated path fields), live preview column, "Reset category" / "Reset all"
 with confirmation, an unsaved-changes indicator and dialog. Keyboard: Tab / Shift+Tab move focus, Enter/Space
@@ -489,7 +503,8 @@ What each option should look like (verified in the client game test unless noted
   font's real glyph widths.
 - Chat timestamps are derived from the client tick counter; messages re-wrapped later (after a settings change) can be
   off by a second.
-- Chat tabs are client-side regex filters on message text, not server channels.
+- Chat tabs are client-side regex filters on message text, not server channels. Writing to the tab's chat uses
+  Hypixel's `/pc`, `/gc`, `/msg` and `/r`.
 - Motion blur is an exponential accumulation buffer, not an N-frame ring buffer; `samples` sets trail length. It also
   blurs the first-person hand (it is part of the world image).
 - Hotbar scale/offset/opacity apply to the custom styles only; the custom hotbar does not replicate the item "pop"

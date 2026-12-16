@@ -9,6 +9,7 @@ import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.multiplayer.chat.GuiMessage;
 import net.minecraft.network.chat.Component;
+import org.jspecify.annotations.Nullable;
 
 import java.util.HashMap;
 import java.util.Map;
@@ -18,6 +19,10 @@ import java.util.regex.PatternSyntaxException;
 /**
  * Client-side chat tabs. Filtering only hides lines in the chat view; every message is still received, logged and
  * kept in history exactly as vanilla does. Patterns are matched against the plain message text.
+ * <p>
+ * With "Write to the tab's chat" on, a line typed (not a command) while the Party, Guild or Messages tab is selected
+ * goes to that chat: {@code /pc}, {@code /gc}, or {@code /msg} to the last private conversation ({@code /r} before
+ * there is one). All and Public send normally.
  */
 public final class ChatTabs {
 	public enum Tab { ALL("All"), MESSAGES("Messages"), PARTY("Party"), PUBLIC("Public"), GUILD("Guild");
@@ -26,6 +31,10 @@ public final class ChatTabs {
 	}
 
 	private static Tab current = Tab.ALL;
+	/** Who the last private message was from or to (Messages tab target). */
+	private static @Nullable String partner;
+	/** Longest chat line a server accepts. */
+	private static final int MAX_LENGTH = 256;
 	private static final Map<String, Pattern> PATTERNS = new HashMap<>();
 	public static final int TAB_HEIGHT = 12;
 
@@ -72,6 +81,55 @@ public final class ChatTabs {
 			}
 		});
 		return p != null && p.matcher(text).matches();
+	}
+
+	/** Remembers who the last private message ("From Name: ..." / "To Name: ...") was with. */
+	public static void onMessage(Component message) {
+		String who = conversationPartner(ChatText.plain(message.getString()));
+		if (who != null) partner = who;
+	}
+
+	/** The other player of a private message line, or null. Pure (unit-tested). */
+	public static @Nullable String conversationPartner(String plain) {
+		if (plain == null) return null;
+		String line = plain.strip();
+		if (!line.startsWith("From ") && !line.startsWith("To ")) return null;
+		return NameMenu.senderName(line);
+	}
+
+	private static boolean routing() {
+		SkyVisualsConfig.Chat c = SkyVisualsClient.cfg().chat;
+		return c.tabsEnabled && c.tabsSendToChannel;
+	}
+
+	/** What a typed chat line becomes in the selected tab: a {@code /pc}, {@code /gc} or {@code /msg} command, or unchanged. */
+	public static String route(String text) {
+		return routing() ? route(current, text, partner) : text;
+	}
+
+	/** Pure rule, exposed for tests. Commands and the All / Public tabs are left alone. */
+	public static String route(Tab tab, String text, @Nullable String partner) {
+		if (text == null || text.isBlank() || text.startsWith("/")) return text;
+		String prefix = switch (tab) {
+			case PARTY -> "/pc ";
+			case GUILD -> "/gc ";
+			case MESSAGES -> partner != null ? "/msg " + partner + " " : "/r ";
+			case ALL, PUBLIC -> null;
+		};
+		if (prefix == null) return text;
+		String routed = prefix + text;
+		return routed.length() > MAX_LENGTH ? routed.substring(0, MAX_LENGTH) : routed;
+	}
+
+	/** Where typed lines go in the selected tab, shown above the input; null when they go to normal chat. */
+	public static @Nullable String targetLabel() {
+		if (!routing()) return null;
+		return switch (current) {
+			case PARTY -> "Party chat";
+			case GUILD -> "Guild chat";
+			case MESSAGES -> partner != null ? "Message to " + partner : "Reply (/r)";
+			case ALL, PUBLIC -> null;
+		};
 	}
 
 	/** Geometry of the tab row: x positions in GUI units. */

@@ -1,12 +1,15 @@
 package dev.skyvisuals.mixin;
 
 import com.llamalad7.mixinextras.injector.v2.WrapWithCondition;
+import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
+import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
 import dev.skyvisuals.chat.ChatLineAccess;
 import dev.skyvisuals.chat.ChatStyler;
 import dev.skyvisuals.chat.ChatText;
 import dev.skyvisuals.chat.ImagePreview;
 import net.minecraft.client.gui.ActiveTextCollector;
 import net.minecraft.client.gui.components.ChatComponent;
+import net.minecraft.client.multiplayer.ClientPacketListener;
 import net.minecraft.client.multiplayer.chat.GuiMessage;
 import net.minecraft.network.chat.ClickEvent;
 import net.minecraft.network.chat.Style;
@@ -122,6 +125,13 @@ abstract class ChatScreenMixin extends Screen {
 			int w = this.font.width(label) + 10;
 			Draw.panel(graphics, 2, this.height - 30, w, 13, 5, Draw.PANEL, Draw.ACCENT_BRIGHT);
 			graphics.text(this.font, label, 7, this.height - 27, Draw.TEXT, false);
+		} else {
+			String target = ChatTabs.targetLabel();
+			if (target != null && !this.input.getValue().startsWith("/")) {
+				int w = this.font.width(target) + 10;
+				Draw.panel(graphics, 2, this.height - 30, w, 13, 5, Draw.PANEL, ChatStyler.accent());
+				graphics.text(this.font, target, 7, this.height - 27, Draw.TEXT, false);
+			}
 		}
 		dev.skyvisuals.chat.EmotePicker.render(graphics, this.font, this.input, this.height, mouseX, mouseY);
 		if (Util.getMillis() - skyvisuals$copiedAt < 1200) {
@@ -137,6 +147,19 @@ abstract class ChatScreenMixin extends Screen {
 			}
 		}
 		dev.skyvisuals.chat.NameMenu.render(graphics, this.font, mouseX, mouseY);
+	}
+
+	/**
+	 * Target: {@code handleChatInput(String, boolean)}, the call {@code ClientPacketListener.sendChat(String)} (typed
+	 * text that is not a command). In the Party / Guild / Messages tab the line goes to that chat as /pc, /gc or /msg.
+	 * The chat history keeps what you typed.
+	 */
+	@WrapOperation(method = "handleChatInput",
+		at = @At(value = "INVOKE", target = "Lnet/minecraft/client/multiplayer/ClientPacketListener;sendChat(Ljava/lang/String;)V"))
+	private void skyvisuals$tabChannel(ClientPacketListener connection, String message, Operation<Void> original) {
+		String routed = dev.skyvisuals.Guard.call("chat tab channel", () -> ChatTabs.route(message), message);
+		if (routed != null && !routed.equals(message) && routed.startsWith("/")) connection.sendCommand(routed.substring(1));
+		else original.call(connection, message);
 	}
 
 	/** True when nothing under the mouse in the chat has its own click action. */
@@ -155,7 +178,8 @@ abstract class ChatScreenMixin extends Screen {
 	}
 
 	/**
-	 * Target: {@code mouseClicked(MouseButtonEvent, boolean)}, HEAD. Tabs take the click; right-click on a chat line copies it (plain text);
+	 * Target: {@code mouseClicked(MouseButtonEvent, boolean)}, HEAD. Tabs take the click; with the name menu on, a click
+	 * or right-click on a player's line opens it; otherwise right-click on a chat line copies it (plain text);
 	 * with the rounded input, clicking the input focuses it and clicking elsewhere unfocuses it.
 	 */
 	@Inject(method = "mouseClicked", at = @At("HEAD"), cancellable = true)
@@ -167,6 +191,14 @@ abstract class ChatScreenMixin extends Screen {
 		if (event.button() == 0 && dev.skyvisuals.chat.EmotePicker.mouseClicked(this.input, this.font, this.height, event.x(), event.y())) {
 			cir.setReturnValue(true);
 			return;
+		}
+		if (event.button() == 1 && dev.skyvisuals.chat.NameMenu.enabled()) {
+			GuiMessage message = ((ChatLineAccess) this.minecraft.gui.hud.getChat())
+				.skyvisuals$messageAt(event.x(), event.y(), this.minecraft.getWindow().getGuiScaledHeight());
+			if (message != null && dev.skyvisuals.chat.NameMenu.open(ChatText.plain(message.content().getString()), event.x(), event.y(), this.width, this.height)) {
+				cir.setReturnValue(true);
+				return;
+			}
 		}
 		if (event.button() == 1 && ChatStyler.cfg().copyOnRightClick) {
 			GuiMessage message = ((ChatLineAccess) this.minecraft.gui.hud.getChat())

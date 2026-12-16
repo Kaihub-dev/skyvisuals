@@ -8,7 +8,6 @@ import dev.skyvisuals.render.GpuImage;
 import net.fabricmc.loader.api.FabricLoader;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
-import net.minecraft.client.gui.screens.ConnectScreen;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.gui.screens.TitleScreen;
 import net.minecraft.client.gui.screens.multiplayer.JoinMultiplayerScreen;
@@ -17,8 +16,6 @@ import net.minecraft.client.gui.screens.options.OptionsScreen;
 import net.minecraft.client.gui.screens.worldselection.SelectWorldScreen;
 import net.minecraft.client.input.KeyEvent;
 import net.minecraft.client.input.MouseButtonEvent;
-import net.minecraft.client.multiplayer.ServerData;
-import net.minecraft.client.multiplayer.resolver.ServerAddress;
 import net.minecraft.client.resources.sounds.SimpleSoundInstance;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
@@ -113,13 +110,7 @@ public final class MainMenuScreen extends Screen {
 		buttons.add(new Button("Singleplayer", () -> minecraft.gui.setScreen(new SelectWorldScreen(this))));
 		buttons.add(new Button("Multiplayer", () -> minecraft.gui.setScreen(minecraft.options.skipMultiplayerWarning
 			? new JoinMultiplayerScreen(this) : new SafetyScreen(this))));
-		if (!m.quickJoinAddress.isBlank()) {
-			String name = m.quickJoinName.isBlank() ? m.quickJoinAddress : m.quickJoinName;
-			buttons.add(new Button("Join " + name, () -> {
-				ServerData data = new ServerData(name, m.quickJoinAddress.strip(), ServerData.Type.OTHER);
-				ConnectScreen.startConnecting(this, minecraft, ServerAddress.parseString(data.ip), data, false, null);
-			}));
-		}
+		if (QuickJoin.enabled(m)) buttons.add(new Button(QuickJoin.buttonLabel(m), () -> QuickJoin.join(this, m)));
 		if (FabricLoader.getInstance().isModLoaded("modmenu")) buttons.add(new Button("Mods", this::openModMenu));
 		buttons.add(new Button("Sky Visuals", () -> minecraft.gui.setScreen(new SettingsScreen(this))));
 		buttons.add(new Button("Options", () -> minecraft.gui.setScreen(new OptionsScreen(this, minecraft.options, false))));

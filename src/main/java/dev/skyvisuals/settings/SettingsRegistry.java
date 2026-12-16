@@ -415,7 +415,7 @@ public final class SettingsRegistry {
 			.desc("With chat open, Ctrl+F turns the input into a search: only lines containing what you type are shown. Ctrl+F again or closing chat ends it")
 			.bind(cfg -> cfg.chat.chatSearch, (cfg, v) -> cfg.chat.chatSearch = v).build());
 		add(bool(c, "chat.nameMenu", "Click a name for a menu")
-			.desc("With chat open, click a player's message: party invite, message, view profile, ignore, copy name. Nothing is sent until you pick one")
+			.desc("With chat open, click or right-click a player's message: party invite, message, view profile (/sbpv pv with SkyBlock Profile Viewer, else /viewprofile), ignore, copy. Nothing is sent until you pick one")
 			.bind(cfg -> cfg.chat.nameMenu, (cfg, v) -> cfg.chat.nameMenu = v).build());
 		add(bool(c, "chat.collapseDuplicates", "Collapse duplicates")
 			.desc("The same message again replaces the last one with a (x2), (x3) ... counter")
@@ -454,6 +454,9 @@ public final class SettingsRegistry {
 		add(bool(c, "chat.tabsEnabled", "Chat tabs").effect(LiveEffect.CHAT_REFLOW)
 			.desc("All / Messages / Party / Public / Guild tabs while chat is open (client-side filter only)")
 			.bind(cfg -> cfg.chat.tabsEnabled, (cfg, v) -> cfg.chat.tabsEnabled = v).build());
+		add(bool(c, "chat.tabsSendToChannel", "Write to the tab's chat").visibleIf(cfg -> cfg.chat.tabsEnabled)
+			.desc("What you type in the Party tab goes to party chat (/pc), Guild to /gc, Messages to the last private conversation (/msg, else /r). All and Public send normally; commands are never changed")
+			.bind(cfg -> cfg.chat.tabsSendToChannel, (cfg, v) -> cfg.chat.tabsSendToChannel = v).build());
 		add(color(c, "chat.accentColor", "Accent color")
 			.bind(cfg -> cfg.chat.accentColor, (cfg, v) -> cfg.chat.accentColor = v).build());
 		add(text(c, "chat.messagesPattern", "Messages tab pattern").effect(LiveEffect.CHAT_REFLOW)
@@ -776,10 +779,12 @@ public final class SettingsRegistry {
 			.desc("Replaces the title screen with the Sky Visuals one: pastel polka dots, your own skin and the same buttons (plus Sky Visuals)")
 			.bind(cfg -> cfg.mainMenu.enabled, (cfg, v) -> cfg.mainMenu.enabled = v).build());
 		java.util.function.Predicate<SkyVisualsConfig> on = cfg -> cfg.mainMenu.enabled;
-		add(text(c, "mainMenu.quickJoinAddress", "Quick join server").visibleIf(on)
-			.desc("Shows a Join button for this address, e.g. mc.hypixel.net. Empty hides it")
-			.bind(cfg -> cfg.mainMenu.quickJoinAddress, (cfg, v) -> cfg.mainMenu.quickJoinAddress = v.strip()).build());
-		add(text(c, "mainMenu.quickJoinName", "Quick join label").visibleIf(on)
+		add(new Setting.ChoiceBuilder().category(c).id("mainMenu.quickJoinServer").label("Join button server").visibleIf(on)
+			.desc("A server from your multiplayer list; the Join button uses that entry with its saved settings. Default: the mc.hypixel.net entry")
+			.options(dev.skyvisuals.ui.QuickJoin::choices).display(dev.skyvisuals.ui.QuickJoin::display)
+			.bind(cfg -> cfg.mainMenu.quickJoinServer, (cfg, v) -> cfg.mainMenu.quickJoinServer = v.strip()).build());
+		add(text(c, "mainMenu.quickJoinName", "Join button label").visibleIf(on)
+			.desc("Shown after \"Join\". Empty uses the name from your server list")
 			.bind(cfg -> cfg.mainMenu.quickJoinName, (cfg, v) -> cfg.mainMenu.quickJoinName = v).build());
 		add(bool(c, "mainMenu.showVanillaButton", "Vanilla menu button").visibleIf(on)
 			.desc("A button that shows the original title screen until restart")

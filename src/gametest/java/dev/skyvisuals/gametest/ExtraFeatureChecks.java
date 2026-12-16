@@ -166,12 +166,12 @@ final class ExtraFeatureChecks {
 		VisualSmokeTest.shot(ctx, "extra_06b_long_title_fits");
 		world.getServer().runCommand("title @a clear");
 
-		// /visual typed in chat opens the settings once the chat has closed
-		ctx.setScreen(() -> new ChatScreen("/visual", false));
+		// /visuals typed in chat opens the settings once the chat has closed
+		ctx.setScreen(() -> new ChatScreen("/visuals", false));
 		ctx.waitTick();
 		ctx.getInput().pressKey(GLFW.GLFW_KEY_ENTER);
 		ctx.waitTicks(3);
-		check(ctx.computeOnClient(mc -> mc.gui.screen() instanceof dev.skyvisuals.ui.SettingsScreen), "/visual opens the Sky Visuals settings");
+		check(ctx.computeOnClient(mc -> mc.gui.screen() instanceof dev.skyvisuals.ui.SettingsScreen), "/visuals opens the Sky Visuals settings");
 		ctx.setScreen(() -> null);
 	}
 
@@ -702,11 +702,21 @@ final class ExtraFeatureChecks {
 		ctx.getInput().setCursorPos(50 * gui[2], (gui[1] - 44) * gui[2]);
 		ctx.waitTicks(2);
 		VisualSmokeTest.shot(ctx, "extra_41_chat_name_menu");
-		ctx.getInput().setCursorPos(50 * gui[2], (gui[1] - 25) * gui[2]);
+		// The menu sits above the click (clamped to the screen): rows are 13 px from its top + 16.
+		ctx.getInput().setCursorPos(50 * gui[2], (gui[1] - 38) * gui[2]);
 		ctx.getInput().pressMouse(GLFW.GLFW_MOUSE_BUTTON_LEFT);
 		ctx.waitTicks(2);
 		check("Steve".equals(ctx.computeOnClient(mc -> mc.keyboardHandler.getClipboard())), "Copy name copies the name and sends nothing");
 		check(ctx.computeOnClient(mc -> dev.skyvisuals.chat.NameMenu.openFor() == null), "picking an entry closes the menu");
+		ctx.getInput().setCursorPos(30 * gui[2], (gui[1] - 44) * gui[2]);
+		ctx.getInput().pressMouse(GLFW.GLFW_MOUSE_BUTTON_RIGHT);
+		ctx.waitTicks(2);
+		check("Steve".equals(ctx.computeOnClient(mc -> dev.skyvisuals.chat.NameMenu.openFor())), "right-clicking a player's line opens the name menu too");
+		ctx.getInput().setCursorPos(50 * gui[2], (gui[1] - 25) * gui[2]);
+		ctx.getInput().pressMouse(GLFW.GLFW_MOUSE_BUTTON_LEFT);
+		ctx.waitTicks(2);
+		check("Party > [MVP+] Steve: anyone for F7?".equals(ctx.computeOnClient(mc -> mc.keyboardHandler.getClipboard())),
+			"Copy message copies the whole line (" + ctx.computeOnClient(mc -> mc.keyboardHandler.getClipboard()) + ")");
 		ctx.setScreen(() -> null);
 		edit(ctx, cfg -> cfg.chat.nameMenu = false);
 
@@ -1397,7 +1407,7 @@ final class ExtraFeatureChecks {
 	static void mainMenu(ClientGameTestContext ctx) {
 		edit(ctx, cfg -> {
 			cfg.mainMenu.enabled = true;
-			cfg.mainMenu.quickJoinAddress = "mc.hypixel.net";
+			cfg.mainMenu.quickJoinServer = "mc.hypixel.net";
 		});
 		ctx.setScreen(TitleScreen::new);
 		ctx.waitTicks(10);

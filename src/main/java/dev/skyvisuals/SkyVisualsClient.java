@@ -34,12 +34,14 @@ import java.nio.file.Path;
 
 public final class SkyVisualsClient implements ClientModInitializer {
 	public static final String MOD_ID = "skyvisuals";
+	/** Client commands that open the settings: /visuals, its aliases /sv and /skyvisuals, and the older /visual. */
+	public static final java.util.List<String> SETTINGS_COMMANDS = java.util.List.of("visuals", "sv", "skyvisuals", "visual");
 	public static final Logger LOGGER = LoggerFactory.getLogger("Sky Visuals");
 
 	private static ConfigManager configManager;
 	private static SettingsRegistry settings;
 	private static KeyMapping openSettingsKey;
-	/** Set by /visual. The chat screen the command was typed in closes after it runs, so the menu opens on the next tick. */
+	/** Set by /visuals (and its aliases). The chat screen the command was typed in closes after it runs, so the menu opens on the next tick. */
 	private static boolean openSettingsNextTick;
 	private static KeyMapping hudEditorKey;
 	private static KeyMapping screenshotsKey;
@@ -96,6 +98,7 @@ public final class SkyVisualsClient implements ClientModInitializer {
 		net.fabricmc.fabric.api.client.message.v1.ClientSendMessageEvents.MODIFY_COMMAND.register(dev.skyvisuals.chat.Emotes::onCommand);
 		ClientReceiveMessageEvents.GAME.register((message, overlay) -> {
 			if (overlay) return;
+			Guard.run("chat tabs", () -> dev.skyvisuals.chat.ChatTabs.onMessage(message));
 			Guard.run("slayer tracker", () -> dev.skyvisuals.skyblock.SlayerHelper.onChat(message));
 			Guard.run("party finder stats", () -> dev.skyvisuals.skyblock.PartyFinderStats.onChat(message));
 			Guard.run("necron notice", () -> dev.skyvisuals.world.NecronNotice.onChat(message));
@@ -133,11 +136,14 @@ public final class SkyVisualsClient implements ClientModInitializer {
 		screenshotsKey = KeyMappingHelper.registerKeyMapping(
 			new KeyMapping("key.skyvisuals.screenshots", InputConstants.Type.KEYSYM, InputConstants.UNKNOWN.getValue(), category));
 
-		ClientCommandRegistrationCallback.EVENT.register((dispatcher, context) ->
-			dispatcher.register(ClientCommands.literal("visual").executes(c -> {
-				openSettingsNextTick = true;
-				return 1;
-			})));
+		ClientCommandRegistrationCallback.EVENT.register((dispatcher, context) -> {
+			for (String name : SETTINGS_COMMANDS) {
+				dispatcher.register(ClientCommands.literal(name).executes(c -> {
+					openSettingsNextTick = true;
+					return 1;
+				}));
+			}
+		});
 
 		ClientTickEvents.END_CLIENT_TICK.register(mc -> {
 			SwingTracker.tick(mc);

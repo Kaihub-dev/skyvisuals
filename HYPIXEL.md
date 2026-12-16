@@ -27,6 +27,8 @@ screen only. Damage numbers use mob health your client already receives.
   advantages cover.
 - **Slayer tracker** reads chat and the sidebar. **Party finder stats** queries the Hypixel API with your key
   automatically for each player who joins your Party Finder group (the result is shown only to you).
+- **Chat tabs** with "Write to the tab's chat" turn what you type in the Party / Guild / Messages tab into `/pc`, `/gc`
+  or `/msg`: the same command you would type yourself, sent only when you press Enter.
 - **Chat filters**, **rarity backgrounds**, the **inventory animation**, **damage tilt** and the **particle limiter**
   only change what you see.
 - **Auto update** downloads the mod jar from the update address built into it (it talks to that host, not to
@@ -41,9 +43,8 @@ Other popular SkyBlock mods offer similar features, but that does not make them 
   allows performance, aesthetic and brightness mods, bans anything that changes how the client talks to the server, and
   says anything not clearly in an allowed category should be treated as disallowed.
 - Supported versions: Hypixel's support article on versions (<https://support.hypixel.net/hc/en-us/articles/360019634940>).
-  **Hypixel support for Minecraft 26.1.2 could not be confirmed** when this note was written (2026-11-18): the official
-  page found listed 1.8 and 1.21, and third-party listings disagreed (some mention 26.2). Confirm the server accepts
-  26.1.2 before relying on this mod there.
+  Sky Visuals is built for Minecraft **26.2**; check that page for whether Hypixel accepts it before relying on the
+  mod there.
 
 That is not a guarantee it is allowed. Use it at your own risk on any server; server rules change, and only the server
 staff decide what is allowed.
