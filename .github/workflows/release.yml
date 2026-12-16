@@ -1,0 +1,68 @@
+# Publishes a release when a tag v<version> is pushed (see README, "Releasing").
+# The tag must match mod_version in gradle.properties. The jar and update.json are built here from the tagged commit,
+# so every release is exactly what is in git. Publishing it as the latest release is what makes installed copies update.
+name: Release
+
+on:
+  push:
+    tags: ['v*']
+
+permissions:
+  contents: write
+
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+jobs:
+  release:
+    runs-on: windows-latest
+    defaults:
+      run:
+        shell: bash
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Check tag and version
+        run: |
+          version=$(sed -n 's/^mod_version=//p' gradle.properties | tr -d '\r[:space:]')
+          if [ "$GITHUB_REF_NAME" != "v$version" ]; then
+            echo "::error::Tag $GITHUB_REF_NAME does not match mod_version=$version in gradle.properties"; exit 1
+          fi
+          if gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1; then
+            echo "::error::Release $GITHUB_REF_NAME already exists"; exit 1
+          fi
+          echo "VERSION=$version" >> "$GITHUB_ENV"
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '25'
+      - uses: gradle/actions/setup-gradle@v4
+
+      - name: Build and test
+        run: ./gradlew build
+
+      - name: Check update.json
+        run: |
+          cat build/libs/update.json
+          grep -q "\"version\": \"$VERSION\"" build/libs/update.json
+          grep -q "/releases/download/v$VERSION/skyvisuals-$VERSION.jar\"" build/libs/update.json
+
+      - name: Release notes
+        run: |
+          if [ -f "release-notes/$VERSION.md" ]; then
+            cp "release-notes/$VERSION.md" build/release-notes.md
+          else
+            echo "::warning::release-notes/$VERSION.md is missing, using the commit message"
+            git log -1 --format=%B | grep -v '^Co-Authored-By:' > build/release-notes.md
+          fi
+
+      # gh uploads both files to a draft and publishes it afterwards, so update.json never points at a missing jar.
+      - name: Publish
+        run: |
+          gh release create "$GITHUB_REF_NAME" --verify-tag --latest \
+            --title "Sky Visuals $VERSION" --notes-file build/release-notes.md \
+            "build/libs/skyvisuals-$VERSION.jar" build/libs/update.json

@@ -21,7 +21,7 @@ custom sky preset is on). Turn them off to get vanilla behaviour back.
 
 1. Install **Fabric Loader 0.20.1** (or newer) for Minecraft **26.2** (<https://fabricmc.net/use/>).
 2. Put **Fabric API 0.161.0+26.2** (or a newer 26.2 build) in `mods/`.
-3. Put `skyvisuals-1.0.46.jar` in `mods/` (from the [latest release](https://github.com/Kaihub-dev/skyvisuals/releases/latest)).
+3. Put `skyvisuals-<version>.jar` from the [latest release](https://github.com/Kaihub-dev/skyvisuals/releases/latest) in `mods/`.
    Java 25 or newer is required. Later versions install themselves (see [Auto update](#auto-update)).
 4. Optional: **Mod Menu** (20.x for 26.2) adds a "Configure" button. The mod works without it.
 
@@ -433,19 +433,37 @@ waiting update is armed again. Nothing is installed when a check fails. Settings
 *Install updates automatically* (off = notice only), *Update address* (empty = the one built in), *Check now*, and the
 last status.
 
-Publishing an update:
-
-1. Put the two addresses in `gradle.properties` once, for example with a GitHub repository's releases:
-   `update_manifest_url=https://github.com/<you>/<repo>/releases/latest/download/update.json` and
-   `update_download_url=https://github.com/<you>/<repo>/releases/download/v{version}/{file}`.
-   Any https host works (your own server, a static site); `{version}` and `{file}` are filled in.
-2. Raise `mod_version` and run `./gradlew build`. Besides the jar it writes `build/libs/update.json`.
-3. Upload the jar and `update.json` so the two addresses point at them (on GitHub: a release tagged `v<version>`
-   with both files attached). Every computer with a jar built with that address picks the update up at its next start.
+Publishing an update: see [Releasing](#releasing).
 
 Security note: whoever controls the update address can install code on every computer that uses it. Keep that account
 safe, use https, and turn auto install off if you do not want it. The SHA-256 in `update.json` only protects against
 broken or wrong downloads, not against someone who can change `update.json` itself.
+
+## Releasing
+
+Releases are built by GitHub Actions, never uploaded by hand:
+
+- **Build** (`.github/workflows/build.yml`): every push to `main` and every pull request runs `./gradlew build`
+  (compile + unit tests) on Windows and keeps the jar as a workflow artifact.
+- **Release** (`.github/workflows/release.yml`): pushing a tag `v<version>` builds that commit, checks that the tag
+  matches `mod_version` and that the release does not exist yet, and publishes the release "Sky Visuals <version>"
+  with `skyvisuals-<version>.jar` and `update.json` attached, marked as latest. From that moment installed copies pick
+  it up (`update_manifest_url` points at `releases/latest/download/update.json`).
+
+To release:
+
+1. Raise `mod_version` in `gradle.properties` (a version that has no release yet).
+2. Write the player-facing notes in `release-notes/<version>.md` (without it the commit message is used).
+3. Check locally: `./gradlew build`, `./gradlew runClient -PsvAudit` and `./gradlew runClientGameTest` (these need
+   a real client, so they do not run in Actions).
+4. Commit, then `git tag v<version>` and `git push origin main v<version>`.
+
+If the release job fails, fix it, delete the tag (`git push origin :v<version>`, `git tag -d v<version>`) and tag again.
+Two people can never publish the same version: the job refuses a version that already has a release.
+
+The two addresses in `gradle.properties` are built into the jar: `update_manifest_url` (the `update.json`) and
+`update_download_url` (the jar; `{version}` and `{file}` are filled in). Any https host works; leave both empty to
+build without auto update.
 
 ## Settings screen
 
