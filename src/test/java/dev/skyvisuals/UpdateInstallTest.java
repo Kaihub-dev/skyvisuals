@@ -102,6 +102,19 @@ class UpdateInstallTest {
 
 	@Test
 	@EnabledOnOs(OS.WINDOWS)
+	void windowsHelperRecognizesItsOwnJarUnderAnotherSpelling(@TempDir Path dir) throws Exception {
+		// The game may name the mods folder differently than a listing does (8.3 short names, junctions, casing).
+		Path real = dir.resolve("mods");
+		Files.createDirectories(real.resolve("x"));
+		touch(real, "skyvisuals-1.0.41.jar");
+		touch(real, "skyvisuals-1.0.45.jar.pending");
+		Path own = real.resolve("x").resolve("..").resolve("SKYVISUALS-1.0.41.JAR");
+		runHelper(script(real, own, 2));
+		assertEquals("skyvisuals-1.0.45.jar,x", names(real));
+	}
+
+	@Test
+	@EnabledOnOs(OS.WINDOWS)
 	void windowsHelperChangesNothingWhileTheJarIsInUse(@TempDir Path dir) throws Exception {
 		Path own = touch(dir, "skyvisuals-1.0.41.jar");
 		touch(dir, "skyvisuals-1.0.40.jar");

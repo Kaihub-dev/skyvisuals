@@ -256,8 +256,8 @@ public final class Updater {
 		return String.join("\n",
 			"$ErrorActionPreference = 'SilentlyContinue'",
 			"$ProgressPreference = 'SilentlyContinue'",
-			"$dir = " + ps(dir),
-			"$own = " + ps(ownJar),
+			"$dir = " + ps(real(dir)),
+			"$own = " + ps(real(ownJar)),
 			"Wait-Process -Id " + pid,
 			"Start-Sleep -Milliseconds 500",
 			"$pending = Get-ChildItem -LiteralPath $dir -File | Where-Object { $_.Name -match '^skyvisuals-\\d+(\\.\\d+)*\\.jar\\.pending$' } |",
@@ -274,7 +274,7 @@ public final class Updater {
 			"  $locked = $false",
 			"  foreach ($f in $old) {",
 			"    if ($moved -contains $f) { continue }",
-			"    try { Move-Item -LiteralPath $f -Destination ($f + '.old') -Force -ErrorAction Stop; $moved += $f } catch { $locked = $true }",
+			"    try { Move-Item -LiteralPath $f -Destination ($f + '.old') -Force -ErrorAction Stop; $moved += $f } catch { if (Test-Path -LiteralPath $f) { $locked = $true } }",
 			"  }",
 			"  if (-not $locked) { break }",
 			"  Start-Sleep -Milliseconds 500",
@@ -284,6 +284,18 @@ public final class Updater {
 			"try { Move-Item -LiteralPath $pending.FullName -Destination $target -Force -ErrorAction Stop } catch { Restore; exit }",
 			"foreach ($f in $moved) { Remove-Item -LiteralPath ($f + '.old') -Force }",
 			"");
+	}
+
+	/**
+	 * The real path: the same folder can be named in several ways (8.3 short names like {@code RUNNER~1}, junctions,
+	 * other casing), and the helper must recognize its own jar among the files it lists.
+	 */
+	static Path real(Path p) {
+		try {
+			return p.toRealPath();
+		} catch (IOException | RuntimeException e) {
+			return p.toAbsolutePath();
+		}
 	}
 
 	/** A PowerShell single-quoted literal. */
