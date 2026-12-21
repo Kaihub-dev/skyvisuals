@@ -122,6 +122,14 @@ final class Previews {
 			case SKYBOX -> sky(g, font, cfg, st, time, facts);
 			case MOTION_BLUR -> blur(g, cfg.motionBlur, st, time, facts);
 			case SKYBLOCK -> skyblock(g, font, cfg.skyblock, st, time, facts);
+			case SLAYERS -> {
+				scenery(g, st, time, .45F);
+				dev.skyvisuals.hud.SlayerHealthHud.preview(g, font, cfg.skyblock, st.cx(), st.cy(), st.w, st.h, time);
+				facts.add(new Fact("Boss size", Math.round(cfg.world.slayerBossScale * 100) + "%"));
+				facts.add(new Fact("Health HUD", onOff(cfg.skyblock.slayerHealth)));
+				facts.add(new Fact("Panel scale", Math.round(cfg.skyblock.slayerScale * 100) + "%"));
+				facts.add(new Fact("Preview", dev.skyvisuals.skyblock.SlayerEncounter.current() == null ? "Example" : "Live"));
+			}
 			case COMMANDS -> commands(g, font, cfg.commands, st, time, facts);
 			case COSMETICS -> cosmetics(g, cfg.cosmetics, st, time, facts);
 			case PERFORMANCE -> performance(g, font, cfg.performance, st, time, facts);
@@ -529,7 +537,7 @@ final class Previews {
 				g.fill((int) rx, (int) ry, (int) rx + 1, (int) ry + 6, 0x66C8DCFF);
 			}
 		}
-		if (w.selfScale < 1 || w.playerScale < 1 || w.endermanBossScale != 1) {
+		if (w.selfScale < 1 || w.playerScale < 1) {
 			int ground = st.bottom() - 10;
 			for (int i = 0; i < 2; i++) {
 				int x = st.x + st.w * (1 + 2 * i) / 4;
@@ -540,7 +548,7 @@ final class Previews {
 			}
 			facts.add(new Fact("You", Math.round(w.selfScale * 100) + "%"));
 			facts.add(new Fact("Others", Math.round(w.playerScale * 100) + "%"));
-			facts.add(new Fact("Enderman boss", Math.round(w.endermanBossScale * 100) + "%"));
+
 			return;
 		}
 		float size = Math.min(st.w * 0.3F, st.h * 0.32F);

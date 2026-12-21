@@ -19,7 +19,8 @@ abstract class AvatarRendererMixin {
 		if (SkyVisualsClient.configManager() == null) return;
 		boolean self = Cosmetics.isLocalPlayer(state.id);
 		if (self) state.skin = Cosmetics.withCape(state.skin);
-		if (!(entity instanceof net.minecraft.world.entity.player.Player)) return;
+		if (!(entity instanceof net.minecraft.world.entity.player.Player player)) return;
+		if (!self && dev.skyvisuals.skyblock.SlayerEncounter.isBoss(player)) return;
 		var world = SkyVisualsClient.cfg().world;
 		float factor = self ? world.selfScale : world.playerScale;
 		state.scale *= factor;

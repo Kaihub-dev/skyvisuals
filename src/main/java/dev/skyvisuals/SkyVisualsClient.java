@@ -159,7 +159,6 @@ public final class SkyVisualsClient implements ClientModInitializer {
 			Guard.run("dungeon esp", () -> dev.skyvisuals.world.DungeonEsp.tick(mc));
 			Guard.run("puzzle solvers", () -> dev.skyvisuals.world.PuzzleSolvers.tick(mc));
 			Guard.run("diana helper", () -> dev.skyvisuals.world.DianaHelper.tick(mc));
-			Guard.run("pet hud", () -> dev.skyvisuals.hud.PetHud.tick(mc));
 			Guard.run("boss helpers", () -> dev.skyvisuals.world.BossHelpers.tick(mc));
 			Guard.run("companions", () -> dev.skyvisuals.cosmetics.Companions.tick(mc));
 			Guard.run("area tweaks", () -> dev.skyvisuals.perf.AreaTweaks.tick(mc));
@@ -168,7 +167,7 @@ public final class SkyVisualsClient implements ClientModInitializer {
 			dev.skyvisuals.view.ViewKeys.tick(mc);
 			dev.skyvisuals.render.FontQuality.tick(mc);
 			dev.skyvisuals.combat.HitEffects.tick(mc);
-			dev.skyvisuals.skyblock.SlayerHelper.tick(mc);
+			Guard.run("slayer helpers", () -> dev.skyvisuals.skyblock.SlayerHelper.tick(mc));
 			dev.skyvisuals.skyblock.PartyFinderStats.tick(mc);
 			dev.skyvisuals.world.ParticleLimiter.tick();
 			while (screenshotsKey.consumeClick()) {

@@ -8,7 +8,7 @@ public enum Tab {
 	HUD_CHAT("HUD & Chat", 0xFFFFC94D, Category.HUD, Category.CHAT, Category.NOW_PLAYING),
 	COMBAT("Combat", 0xFFFF6B6B, Category.COMBAT, Category.ITEM_ANIMATION),
 	WORLD("World & Sky", 0xFF7FA7FF, Category.SKYBOX, Category.WORLD, Category.CAMERA, Category.MOTION_BLUR),
-	SKYBLOCK("SkyBlock", 0xFFFFA94D, Category.SKYBLOCK, Category.SLOT_LOCKING, Category.DUNGEONS, Category.COMMANDS),
+	SKYBLOCK("SkyBlock", 0xFFFFA94D, Category.SKYBLOCK, Category.SLAYERS, Category.SLOT_LOCKING, Category.DUNGEONS, Category.COMMANDS),
 	COSMETICS("Cosmetics", 0xFFF48FB1, Category.COSMETICS),
 	SYSTEM("System", 0xFF66BB6A, Category.PERFORMANCE, Category.DISCORD, Category.ABOUT);
 

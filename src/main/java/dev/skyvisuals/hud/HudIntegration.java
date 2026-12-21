@@ -76,7 +76,7 @@ public final class HudIntegration {
 		HudElementRegistry.addLast(SkyVisualsClient.id("terminals"), (g, d) -> HudLayout.TERMINALS.drawShifted(g, () -> DungeonHud.terminals(g)));
 		HudElementRegistry.addLast(SkyVisualsClient.id("dragons"), (g, d) -> HudLayout.DRAGONS.drawShifted(g, () -> DungeonHud.dragons(g)));
 		HudElementRegistry.addLast(SkyVisualsClient.id("notifications"), (g, d) -> HudLayout.NOTIFICATIONS.drawShifted(g, () -> Notifications.render(g)));
-		HudElementRegistry.addLast(SkyVisualsClient.id("pet"), (g, d) -> HudLayout.PET.drawShifted(g, () -> PetHud.render(g)));
+		HudElementRegistry.addLast(SkyVisualsClient.id("slayer_health"), (g, d) -> HudLayout.SLAYER_HEALTH.drawShifted(g, () -> SlayerHealthHud.render(g)));
 		for (int i = 0; i < HudSprites.SLOTS; i++) {
 			int slot = i;
 			HudElementRegistry.addLast(SkyVisualsClient.id("sprite_" + (i + 1)), (g, d) -> HudLayout.sprite(slot).drawShifted(g, () -> HudSprites.render(g, slot)));

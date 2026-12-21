@@ -19,14 +19,6 @@ class HudExtrasTest {
 	}
 
 	@Test
-	void petIsReadFromTheTabWidget() {
-		PetHud.Pet p = PetHud.parse(List.of("Area: Hub", "Pet:", " [Lvl 87] Ender Dragon", " 12.5k/50k XP (25.0%)"));
-		assertEquals(new PetHud.Pet(87, "Ender Dragon", "12.5k/50k", 0.25F), p);
-		assertEquals("MAX LEVEL", PetHud.parse(List.of("Pet:", "[Lvl 100] Golden Dragon", "MAX LEVEL")).xp());
-		assertNull(PetHud.parse(List.of("Pet:", "No pet")));
-	}
-
-	@Test
 	void sidebarDropsFiller() {
 		List<String> lines = List.of("12/07/26 m77CA", "", "Winter 14th", " 7:20pm", "", "", " ⏣ Hub", "", "Purse: 1,000", "", "www.hypixel.net");
 		assertEquals(List.of(2, 3, 4, 6, 7, 8), CompactSidebar.keep(lines));

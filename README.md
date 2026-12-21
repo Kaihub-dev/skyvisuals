@@ -122,7 +122,7 @@ Tabs only filter what the chat view shows. Every message is still received, logg
 | `layout` | `{}` | Offsets written by the HUD editor, e.g. `"hotbar": {"x": -60, "y": -40}` |
 
 **HUD editor** (HUD > Edit layout, or bind "Open HUD layout editor" in Controls): drag the hotbar, health, hunger,
-armor, air, XP bar, potion effects, scoreboard, boss bar, action bar, titles, info panel and slayer tracker. Boxes snap to the screen edges and center (hold Shift to place freely), arrow keys nudge the selected box
+armor, air, XP bar, potion effects, scoreboard, boss bar, action bar, titles, info panel, Slayer health and Slayer tracker. Boxes snap to the screen edges and center (hold Shift to place freely), arrow keys nudge the selected box
 (Shift = 10 px), R or right-click resets one, "Reset all" resets everything. The real HUD keeps drawing behind the
 boxes, so moves show live. Each element is drawn shifted by its offset; the box sizes are close approximations of the
 vanilla element sizes and are used only for dragging and snapping.
@@ -178,7 +178,7 @@ world.
 |---|---|---|
 | `etherWarp`, `etherWarpColor`, `etherWarpInvalidColor`, `etherWarpFill` | false | While sneaking with an item whose SkyBlock data has `ethermerge` (or the Etherwarp Conduit): outlines the targeted block within 57 blocks (+ Tuned Transmission), green when the two blocks above are free, red otherwise |
 | `beaconHelper`, `beaconColor`, `beaconAlert` | false | While an entity named "Voidgloom ..." is within 30 blocks: boxes beacon blocks within 14 blocks with a beam line, shows "BEACON x.xm" with a direction dot, pings when a new one lands |
-| `slayerTracker` | false | Panel: status (grinding / boss timer), last boss and quest time, average boss time, kills and kills per hour, RNG meter XP, rare drops. Reads chat ("SLAYER QUEST STARTED!", "NICE! SLAYER BOSS SLAIN!", "RNG Meter - ... Stored XP", "... DROP! (Item)") and "Slay the boss!" on the sidebar. Reset in the SkyBlock page |
+| `slayerTracker` | false | Panel: status (grinding / boss timer), last boss and quest time, average boss time, kills and kills per hour, RNG meter XP, rare drops. Reads chat ("SLAYER QUEST STARTED!", "NICE! SLAYER BOSS SLAIN!", "RNG Meter - ... Stored XP", "... DROP! (Item)") and "Slay the boss!" on the sidebar. Reset in SkyBlock → Slayers |
 | `partyFinderStats` | false | When someone joins your Party Finder group ("Party Finder > Name joined the dungeon group! (Mage Level 32)"), their Catacombs level, skill average and armor are looked up with your API key and shown as a chat line only you see. Nothing is sent to the server or party chat. One lookup per 1.5 s, the same player at most every 10 min |
 | `shortcuts` | `/wardrobe`, `/pets`, `/storage`, `/equipment`, `/craft`, `/enderchest`, `/sbmenu`, `/warp hub` | Commands for the 8 "Shortcut" keys (unbound; bind them on the SkyBlock page or in Controls). One press sends one command |
 
@@ -205,7 +205,6 @@ The helpers read only what the client already shows. The boxes are depth-tested,
 | `commands.downtimeBanner`, `downtimeAnnounce` | true, true | `!dt reason`: a "Down time needed!!!" title with who and why. When the run ends: "Down time needed by name : reason" in party chat, and auto requeue is skipped for that run |
 | `chat.chatSearch` | false | Ctrl+F with chat open: only lines containing the typed text are shown; Enter sends nothing while searching |
 | `hud.notifications`, `friendToasts` | false | Toasts for your name in party / guild chat, sold auctions, `!dt`, dragons and (optionally) friends; hold the Notifications key for the last 20 |
-| `hud.petHud` | false | Active pet, level and XP from the tab list "Pet:" widget |
 | `hud.compactScoreboard` | false | Sidebar without blank filler, the date / server line and the website line |
 | `hud.cleanTabList` | false | Rounded tab list with tidy columns, ping bars and class badges in dungeons |
 | `hud.betterNametags` | false | Player name tags in tab list (rank) colours with a ping dot |
@@ -279,9 +278,29 @@ Selecting a landscape returns to its standard colors and keeps the three custom 
 ### Player size
 
 **World & Sky → World** has separate sliders for your own character and other players from 25% to 100%.
-The model, armor and attached cosmetics scale together. **Enderman boss size** separately scales a Voidgloom
-Seraph or named Enderman boss from 25% to 200% (default 100%). Detection uses the boss name or a nearby
-armor stand label. Unmarked Endermen keep their normal size. Hitboxes, camera height and reach stay unchanged.
+The model, armor and attached cosmetics scale together. Hitboxes, camera height and reach stay unchanged.
+
+### Slayers
+
+Open **SkyBlock → Slayers** to set **Slayer boss size** from 25% to 200% (default 100%). The old Enderman
+setting carries over. The slider covers Zombie, Spider, Wolf, Enderman, Blaze and Vampire bosses. Detection
+matches the model with a name, armor stand or text display. If only a boss bar is present, scaling requires
+a single matching glowing mob nearby. Model scaling is visual and leaves the server hitbox unchanged.
+
+Enable **Slayer health HUD** and press **Edit layout** to drag the panel next to your crosshair. Hold Shift
+to place it freely. Right-click it to restore the default position. Use **Compact mode**, scale and opacity
+to adjust the panel. You can set phase sounds, mechanic hints, timer, distance and HP loss rate separately.
+**Only during my quest** hides the panel unless the sidebar shows a matching active boss quest.
+
+- Health comes from boss bar or overhead text. A server countdown takes priority over elapsed time, marked
+  with a +. The five-second HP loss rate includes damage from other players.
+- The panel displays an observed cue when available, such as a hit shield, attunement or Twinclaws.
+  Hints about upcoming thresholds are estimates. A percentage alone doesn't confirm an active mechanic.
+- The older session tracker and Voidgloom beacon options are also in **Slayers**. They work independently.
+
+Server labels can change. Overlapping bosses and missing labels can affect matching, distance and phase cues.
+See the [Slayer reference](https://hypixelskyblock.minecraft.wiki/w/Slayer) for the boss families and the
+[Voidgloom mechanics](https://hypixelskyblock.minecraft.wiki/w/Voidgloom_Seraph) for shield and beam thresholds.
 
 ### Dungeon layouts and session tracking
 

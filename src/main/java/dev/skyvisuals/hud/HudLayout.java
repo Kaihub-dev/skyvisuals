@@ -32,7 +32,7 @@ public enum HudLayout {
 	TERMINALS("Terminals"),
 	DRAGONS("Dragons"),
 	NOTIFICATIONS("Notifications"),
-	PET("Pet"),
+	SLAYER_HEALTH("Slayer health"),
 	SPRITE_1("Sprite 1"),
 	SPRITE_2("Sprite 2"),
 	SPRITE_3("Sprite 3"),
@@ -80,7 +80,7 @@ public enum HudLayout {
 			case TERMINALS -> dungeonBox(4, 4 + partyHeight() + scaled(DungeonHud.SCORE_H + 4), DungeonHud.TERMINALS_W, DungeonHud.TERMINALS_H);
 			case DRAGONS -> dungeonBox(Math.min(cx + 96, w - scaled(DungeonHud.DRAGONS_W) - 4), 24, DungeonHud.DRAGONS_W, DungeonHud.DRAGONS_H);
 			case NOTIFICATIONS -> new int[] {w - Notifications.WIDTH - 4, h / 2 - 80, Notifications.WIDTH, Notifications.SHOWN * (Notifications.ROW + 2)};
-			case PET -> new int[] {2, h - 60, PetHud.WIDTH, PetHud.HEIGHT};
+			case SLAYER_HEALTH -> SlayerHealthHud.bounds(w, h);
 			case CASEOH -> {
 				int[] s = CaseohOverlay.size();
 				yield new int[] {w - s[0] - 4, h - s[1] - 24, s[0], s[1]};
@@ -113,7 +113,7 @@ public enum HudLayout {
 		if (this == TERMINALS) return SkyVisualsClient.cfg().dungeons.terminalTracker;
 		if (this == DRAGONS) return SkyVisualsClient.cfg().dungeons.dragonHud;
 		if (this == NOTIFICATIONS) return SkyVisualsClient.cfg().hud.notifications;
-		if (this == PET) return SkyVisualsClient.cfg().hud.petHud;
+		if (this == SLAYER_HEALTH) return SkyVisualsClient.cfg().skyblock.slayerHealth;
 		return true;
 	}
 
@@ -148,6 +148,7 @@ public enum HudLayout {
 		int y = offsetY();
 		float scale = switch (this) {
 			case PARTY, DUNGEON_SCORE, TERMINALS, DRAGONS -> SkyVisualsClient.cfg().dungeons.hudScale;
+			case SLAYER_HEALTH -> SkyVisualsClient.cfg().skyblock.slayerScale;
 			default -> 1;
 		};
 		if (x == 0 && y == 0 && scale == 1) {

@@ -235,7 +235,9 @@ public final class SkyVisualsConfig {
 
 	/** Block outline, fog, weather. */
 	public static final class World {
-		public float selfScale = 1, playerScale = 1, endermanBossScale = 1;
+		public float selfScale = 1, playerScale = 1;
+		@com.google.gson.annotations.SerializedName(value = "slayerBossScale", alternate = {"endermanBossScale"})
+		public float slayerBossScale = 1;
 		public boolean customOutline = false;
 		@JsonAdapter(HexColorAdapter.class)
 		public int outlineColor = 0xFF8E84B0;
@@ -327,6 +329,9 @@ public final class SkyVisualsConfig {
 		public int beaconColor = 0xFFFF55FF;
 		public boolean beaconAlert = true;
 		public boolean slayerTracker = false;
+		public boolean slayerHealth, slayerCompact, slayerPing, slayerQuestOnly;
+		public boolean slayerTimer = true, slayerDistance = true, slayerHints = true, slayerDps = true;
+		public float slayerScale = 1, slayerOpacity = .85F;
 		/** Look up players who join your Party Finder group and show their stats in chat, only to you. */
 		public boolean partyFinderStats = false;
 		/** A giant "Job Application" picture over the relic altar in the Floor 7 / Master Mode 7 Wither King room. */
@@ -708,8 +713,6 @@ public final class SkyVisualsConfig {
 		public boolean notifications = false;
 		/** "Friend > Name joined." as a toast. */
 		public boolean friendToasts = false;
-		/** Pet name, level and XP from the tab list. */
-		public boolean petHud = false;
 		/** Sidebar without blank filler, the date / server line and the website line. */
 		public boolean compactScoreboard = false;
 		/** A cleaner tab list: rounded panel, tidy columns, ping bars, class badges in dungeons. */
@@ -820,8 +823,10 @@ public final class SkyVisualsConfig {
 		if (world == null) world = new World();
 		world.selfScale = clamp(world.selfScale, .25F, 1F);
 		world.playerScale = clamp(world.playerScale, .25F, 1F);
-		world.endermanBossScale = clamp(world.endermanBossScale, .25F, 2F);
+		world.slayerBossScale = clamp(world.slayerBossScale, .25F, 2F);
 		if (skyblock == null) skyblock = new SkyBlock();
+		skyblock.slayerScale = clamp(skyblock.slayerScale, .6F, 1.5F);
+		skyblock.slayerOpacity = clamp(skyblock.slayerOpacity, .2F, 1F);
 		if (mainMenu == null) mainMenu = new MainMenu();
 		if (cosmetics == null) cosmetics = new Cosmetics();
 		// wings that are no longer in the mod (the old flat and designed sets) fall back to none
@@ -921,6 +926,7 @@ public final class SkyVisualsConfig {
 		h.cornerRadius = clamp(h.cornerRadius, 0, 12);
 		h.hudFontFamily = FontPresets.normalize(h.hudFontFamily);
 		if (h.layout == null) h.layout = new LinkedHashMap<>();
+		h.layout.remove("pet");
 		h.layout.entrySet().removeIf(e -> e.getKey() == null || e.getValue() == null);
 		h.layout.values().forEach(o -> {
 			o.x = clamp(o.x, -4000, 4000);

@@ -50,13 +50,13 @@ class PersonalizationTest {
 		var c = new SkyVisualsConfig();
 		c.world.selfScale = -1;
 		c.world.playerScale = 3;
-		c.world.endermanBossScale = 7;
+		c.world.slayerBossScale = 7;
 		c.theme.palette().opacity = -1;
 		c.animations.menuSeconds = -1;
 		c.sanitize();
 		assertEquals(.25F, c.world.selfScale);
 		assertEquals(1, c.world.playerScale);
-		assertEquals(2, c.world.endermanBossScale);
+		assertEquals(2, c.world.slayerBossScale);
 		assertEquals(.5F, c.theme.palette().opacity);
 		assertEquals(0, c.animations.menuSeconds);
 	}

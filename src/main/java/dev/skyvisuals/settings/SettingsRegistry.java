@@ -52,6 +52,7 @@ public final class SettingsRegistry {
 		registerSkybox();
 		registerMotionBlur();
 		registerSkyBlock();
+		registerSlayers();
 		registerDungeons();
 		registerCommands();
 		registerCosmetics();
@@ -511,9 +512,6 @@ public final class SettingsRegistry {
 		add(bool(c, "hud.friendToasts", "Friend online toasts").visibleIf(cfg -> cfg.hud.notifications)
 			.desc("\"Friend > Name joined.\" and \"left.\" become toasts")
 			.bind(cfg -> cfg.hud.friendToasts, (cfg, v) -> cfg.hud.friendToasts = v).build());
-		add(bool(c, "hud.petHud", "Pet HUD")
-			.desc("Your active pet, its level and XP progress, from SkyBlock's tab list Pet widget (move it in the HUD editor)")
-			.bind(cfg -> cfg.hud.petHud, (cfg, v) -> cfg.hud.petHud = v).build());
 		add(bool(c, "hud.compactScoreboard", "Compact scoreboard")
 			.desc("The sidebar without blank filler lines, the date / server line and the website line, in a rounded panel")
 			.bind(cfg -> cfg.hud.compactScoreboard, (cfg, v) -> cfg.hud.compactScoreboard = v).build());
@@ -801,9 +799,6 @@ public final class SettingsRegistry {
 		add(num(c, "world.playerScale", "Other player size", .25F, 1, .05F).unit("x")
 			.desc("Shrink other players independently of your own character.")
 			.bind(cfg -> cfg.world.playerScale, (cfg, v) -> cfg.world.playerScale = v).build());
-		add(num(c, "world.endermanBossScale", "Enderman boss size", .25F, 2, .05F).unit("x")
-			.desc("Voidgloom Seraph and named Enderman bosses. 1x keeps the original size. Ordinary Endermen are unchanged.")
-			.bind(cfg -> cfg.world.endermanBossScale, (cfg, v) -> cfg.world.endermanBossScale = v).build());
 		add(enumChoice(c, "visuals.colorGrade", "Colour filter", SkyVisualsConfig.ColorGrade.class,
 			cfg -> cfg.visuals.colorGrade, (cfg, v) -> cfg.visuals.colorGrade = v, LiveEffect.NONE));
 		add(num(c, "visuals.colorGradeStrength", "Filter strength", 0, 1, 0.05F)
@@ -1005,17 +1000,6 @@ public final class SettingsRegistry {
 			.bind(cfg -> cfg.skyblock.abilityCooldowns, (cfg, v) -> cfg.skyblock.abilityCooldowns = v).build());
 		add(bool(c, "skyblock.abilityCooldownText", "Show seconds left").visibleIf(cfg -> cfg.skyblock.abilityCooldowns)
 			.bind(cfg -> cfg.skyblock.abilityCooldownText, (cfg, v) -> cfg.skyblock.abilityCooldownText = v).build());
-		add(bool(c, "skyblock.beaconHelper", "Voidgloom beacon helper")
-			.desc("Near a Voidgloom Seraph: boxes thrown beacons and shows how far the nearest is")
-			.bind(cfg -> cfg.skyblock.beaconHelper, (cfg, v) -> cfg.skyblock.beaconHelper = v).build());
-		add(color(c, "skyblock.beaconColor", "Beacon color").visibleIf(cfg -> cfg.skyblock.beaconHelper)
-			.bind(cfg -> cfg.skyblock.beaconColor, (cfg, v) -> cfg.skyblock.beaconColor = v).build());
-		add(bool(c, "skyblock.beaconAlert", "Beacon alert").visibleIf(cfg -> cfg.skyblock.beaconHelper)
-			.desc("On-screen warning with distance, and a ping when a new beacon lands")
-			.bind(cfg -> cfg.skyblock.beaconAlert, (cfg, v) -> cfg.skyblock.beaconAlert = v).build());
-		add(bool(c, "skyblock.slayerTracker", "Slayer tracker")
-			.desc("Panel with quest and boss times, kills per hour, RNG meter XP and rare drops, from chat and the sidebar")
-			.bind(cfg -> cfg.skyblock.slayerTracker, (cfg, v) -> cfg.skyblock.slayerTracker = v).build());
 		add(bool(c, "skyblock.partyFinderStats", "Party finder stats")
 			.desc("When someone joins your Party Finder group, their Catacombs level, skill average and armor are shown in chat, only to you (uses the API key from Commands)")
 			.bind(cfg -> cfg.skyblock.partyFinderStats, (cfg, v) -> cfg.skyblock.partyFinderStats = v).build());
@@ -1029,6 +1013,52 @@ public final class SettingsRegistry {
 			.desc("Mythological Ritual: each Ancestral Spade use draws a guess line through walls; where two lines cross is marked as the burrow guess")
 			.bind(cfg -> cfg.skyblock.dianaHelper, (cfg, v) -> cfg.skyblock.dianaHelper = v).build());
 		registerSkyBlockShortcuts();
+	}
+
+	private void registerSlayers() {
+		Category c = Category.SLAYERS;
+		add(num(c, "world.slayerBossScale", "Slayer boss size", .25F, 2, .05F).unit("x")
+			.desc("Scales identified Slayer bosses, including Enderman, Spider, Wolf, Zombie, Blaze and Vampire. Hitboxes stay unchanged.")
+			.bind(cfg -> cfg.world.slayerBossScale, (cfg, v) -> cfg.world.slayerBossScale = v).build());
+		add(bool(c, "skyblock.slayerHealth", "Slayer health HUD")
+			.desc("Show boss HP, percentage and phase beside your crosshair. Move it with Edit layout.")
+			.bind(cfg -> cfg.skyblock.slayerHealth, (cfg, v) -> cfg.skyblock.slayerHealth = v).build());
+		java.util.function.Predicate<SkyVisualsConfig> health = cfg -> cfg.skyblock.slayerHealth;
+		add(num(c, "skyblock.slayerScale", "HUD scale", .6F, 1.5F, .05F).unit("x").visibleIf(health)
+			.bind(cfg -> cfg.skyblock.slayerScale, (cfg, v) -> cfg.skyblock.slayerScale = v).build());
+		add(num(c, "skyblock.slayerOpacity", "Background opacity", .2F, 1, .05F).visibleIf(health)
+			.bind(cfg -> cfg.skyblock.slayerOpacity, (cfg, v) -> cfg.skyblock.slayerOpacity = v).build());
+		add(bool(c, "skyblock.slayerCompact", "Compact mode").visibleIf(health)
+			.desc("Keep health, phase and timer in a smaller panel.")
+			.bind(cfg -> cfg.skyblock.slayerCompact, (cfg, v) -> cfg.skyblock.slayerCompact = v).build());
+		add(bool(c, "skyblock.slayerQuestOnly", "Only during my quest").visibleIf(health)
+			.desc("Hide the panel unless your sidebar says Slay the boss! and lists the matching Slayer.")
+			.bind(cfg -> cfg.skyblock.slayerQuestOnly, (cfg, v) -> cfg.skyblock.slayerQuestOnly = v).build());
+		add(bool(c, "skyblock.slayerHints", "Mechanic hints").visibleIf(health)
+			.desc("Upcoming HP thresholds and tips when no active phase is shown.")
+			.bind(cfg -> cfg.skyblock.slayerHints, (cfg, v) -> cfg.skyblock.slayerHints = v).build());
+		add(bool(c, "skyblock.slayerTimer", "Fight timer").visibleIf(health)
+			.desc("Server countdown when visible. A plus sign means elapsed time since detection.")
+			.bind(cfg -> cfg.skyblock.slayerTimer, (cfg, v) -> cfg.skyblock.slayerTimer = v).build());
+		add(bool(c, "skyblock.slayerDistance", "Boss distance").visibleIf(cfg -> health.test(cfg) && !cfg.skyblock.slayerCompact)
+			.bind(cfg -> cfg.skyblock.slayerDistance, (cfg, v) -> cfg.skyblock.slayerDistance = v).build());
+		add(bool(c, "skyblock.slayerDps", "Boss HP lost per second").visibleIf(cfg -> health.test(cfg) && !cfg.skyblock.slayerCompact)
+			.desc("Average HP lost over the last five seconds, including damage from other players.")
+			.bind(cfg -> cfg.skyblock.slayerDps, (cfg, v) -> cfg.skyblock.slayerDps = v).build());
+		add(bool(c, "skyblock.slayerPing", "Phase sound").visibleIf(health)
+			.desc("Ping once when a new mechanic or shield is detected.")
+			.bind(cfg -> cfg.skyblock.slayerPing, (cfg, v) -> cfg.skyblock.slayerPing = v).build());
+		add(bool(c, "skyblock.beaconHelper", "Voidgloom beacon helper")
+			.desc("Near a Voidgloom Seraph: boxes thrown beacons and shows how far the nearest is")
+			.bind(cfg -> cfg.skyblock.beaconHelper, (cfg, v) -> cfg.skyblock.beaconHelper = v).build());
+		add(color(c, "skyblock.beaconColor", "Beacon color").visibleIf(cfg -> cfg.skyblock.beaconHelper)
+			.bind(cfg -> cfg.skyblock.beaconColor, (cfg, v) -> cfg.skyblock.beaconColor = v).build());
+		add(bool(c, "skyblock.beaconAlert", "Beacon alert").visibleIf(cfg -> cfg.skyblock.beaconHelper)
+			.desc("On-screen warning with distance, and a ping when a new beacon lands")
+			.bind(cfg -> cfg.skyblock.beaconAlert, (cfg, v) -> cfg.skyblock.beaconAlert = v).build());
+		add(bool(c, "skyblock.slayerTracker", "Slayer tracker")
+			.desc("Panel with quest and boss times, kills per hour, RNG meter XP and rare drops, from chat and the sidebar")
+			.bind(cfg -> cfg.skyblock.slayerTracker, (cfg, v) -> cfg.skyblock.slayerTracker = v).build());
 	}
 
 	private void registerDungeons() {

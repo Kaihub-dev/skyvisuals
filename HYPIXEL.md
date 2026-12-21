@@ -25,6 +25,8 @@ screen only. Damage numbers use mob health your client already receives.
 - **Voidgloom beacon helper**: boxes beacon blocks near a Voidgloom Seraph and shows an alert. The boxes are
   depth-tested (no through-wall view), but highlighting boss mechanics is the kind of thing rules about unfair
   advantages cover.
+- **Slayer health HUD** reads the boss bar, titles and nearby entity labels for health, timers and mechanic cues.
+  **Slayer boss size** changes the rendered model only. The server still uses its original hitbox.
 - **Slayer tracker** reads chat and the sidebar. **Party finder stats** queries the Hypixel API with your key
   automatically for each player who joins your Party Finder group (the result is shown only to you).
 - **Chat tabs** with "Write to the tab's chat" turn what you type in the Party / Guild / Messages tab into `/pc`, `/gc`

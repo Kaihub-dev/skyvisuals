@@ -129,7 +129,7 @@ public class VisualSmokeTest implements FabricClientGameTest {
 			edit(ctx, cfg -> {
 				cfg.world.selfScale = .5F;
 				cfg.world.playerScale = .35F;
-				cfg.world.endermanBossScale = 1.5F;
+				cfg.world.slayerBossScale = 1.5F;
 			});
 			check(ctx.computeOnClient(mc -> {
 				var other = new net.minecraft.client.player.RemotePlayer(mc.level,
@@ -161,18 +161,19 @@ public class VisualSmokeTest implements FabricClientGameTest {
 						level.addEntity(entities.get(i));
 					}
 					for (int i = 0; i < 4; i++) dev.skyvisuals.skyblock.SlayerHelper.tick(mc);
-					return dev.skyvisuals.skyblock.SlayerHelper.isEndermanBoss(boss)
-						&& !dev.skyvisuals.skyblock.SlayerHelper.isEndermanBoss(nearby);
+					return dev.skyvisuals.skyblock.SlayerEncounter.isBoss(boss)
+						&& !dev.skyvisuals.skyblock.SlayerEncounter.isBoss(nearby);
 				} finally {
 					for (var e : entities) level.removeEntity(e.getId(), net.minecraft.world.entity.Entity.RemovalReason.DISCARDED);
 				}
 			}), "a separate Voidgloom label matches only the nearest Enderman");
+			SlayerChecks.run(ctx, world);
 			ctx.runOnClient(mc -> mc.options.setCameraType(net.minecraft.client.CameraType.THIRD_PERSON_FRONT));
 			ctx.waitTicks(5);
 			shot(ctx, "small_player");
 			ctx.runOnClient(mc -> mc.options.setCameraType(net.minecraft.client.CameraType.FIRST_PERSON));
 			edit(ctx, cfg -> {
-				cfg.world.selfScale = cfg.world.playerScale = cfg.world.endermanBossScale = 1;
+				cfg.world.selfScale = cfg.world.playerScale = cfg.world.slayerBossScale = 1;
 				StylePreset.apply(cfg);
 			});
 			ctx.runOnClient(mc -> {

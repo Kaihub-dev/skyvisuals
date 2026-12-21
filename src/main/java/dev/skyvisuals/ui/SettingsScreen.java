@@ -336,14 +336,21 @@ public class SettingsScreen extends Screen implements Ui {
 				out.add(0, cached("skyblock.note", () -> new Controls.Note(() ->
 					"These read what your client already shows (chat, sidebar, blocks near you) and draw on your screen; "
 						+ "shortcut keys send one command per press. Check HYPIXEL.md before using them on a server.", Draw.TEXT_DIM)));
-				out.add(cached("slayer.reset", () -> new Controls.Action("Slayer tracker", () -> "Reset session",
-					dev.skyvisuals.skyblock.SlayerHelper.TRACKER::reset)));
 				out.add(header("Shortcut keys"));
 				for (int i = 0; i < dev.skyvisuals.commands.CommandKeys.SHORTCUTS.size(); i++) {
 					int idx = i;
 					out.add(cached("key.shortcut." + i, () -> new Controls.KeyBind(dev.skyvisuals.commands.CommandKeys.SHORTCUTS.get(idx),
 						"Shortcut " + (idx + 1))));
 				}
+			}
+			case SLAYERS -> {
+				if (cfg.skyblock.slayerHealth) {
+					out.add(2, cached("slayer.edit", () -> new Controls.Action("Health panel", () -> "Edit layout",
+						() -> minecraft.gui.setScreen(new HudEditorScreen(this)))));
+				}
+				if (cfg.skyblock.slayerTracker) out.add(cached("slayer.reset", () -> new Controls.Action("Slayer tracker",
+					() -> "Reset session", dev.skyvisuals.skyblock.SlayerHelper.TRACKER::reset)));
+				out.add(note("Reads boss bars and nearby labels. A + timer counts from first sight. The HP loss rate includes other players.", Draw.TEXT_DIM));
 			}
 			case DUNGEONS -> {
 				out.add(2, cached("preset.apply", () -> new Controls.Action("Switch layout", () -> "Load preset", () -> {

@@ -15,6 +15,7 @@ public enum Category {
 	CAMERA("Camera", "Zoom, freelook, fullbright and screen overlays"),
 	MOTION_BLUR("Motion Blur", "Smooth trails when you turn"),
 	SKYBLOCK("SkyBlock", "Helpers for Hypixel SkyBlock"),
+	SLAYERS("Slayers", "Boss size, health, phase cues and fight tracker"),
 	SLOT_LOCKING("Slot Locking", "Lock slots against dropping, bind slots to the hotbar"),
 	DUNGEONS("Dungeons", "Floor helpers: F6 terracottas, F7 dragons and more"),
 	COMMANDS("Party Commands", "Party chat commands, replies and auto requeue"),
