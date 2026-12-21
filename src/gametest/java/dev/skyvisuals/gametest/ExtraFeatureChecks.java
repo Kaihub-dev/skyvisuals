@@ -166,13 +166,15 @@ final class ExtraFeatureChecks {
 		VisualSmokeTest.shot(ctx, "extra_06b_long_title_fits");
 		world.getServer().runCommand("title @a clear");
 
-		// /visuals typed in chat opens the settings once the chat has closed
-		ctx.setScreen(() -> new ChatScreen("/visuals", false));
-		ctx.waitTick();
-		ctx.getInput().pressKey(GLFW.GLFW_KEY_ENTER);
-		ctx.waitTicks(3);
-		check(ctx.computeOnClient(mc -> mc.gui.screen() instanceof dev.skyvisuals.ui.SettingsScreen), "/visuals opens the Sky Visuals settings");
-		ctx.setScreen(() -> null);
+		for (String alias : dev.skyvisuals.SkyVisualsClient.SETTINGS_COMMANDS) {
+			String command = "/" + alias;
+			ctx.setScreen(() -> new ChatScreen(command, false));
+			ctx.waitTick();
+			ctx.getInput().pressKey(GLFW.GLFW_KEY_ENTER);
+			ctx.waitTicks(3);
+			check(ctx.computeOnClient(mc -> mc.gui.screen() instanceof dev.skyvisuals.ui.SettingsScreen), command + " opens settings");
+			ctx.setScreen(() -> null);
+		}
 	}
 
 	@SuppressWarnings("unchecked")
@@ -1299,6 +1301,9 @@ final class ExtraFeatureChecks {
 		ctx.getInput().setCursorPos((gui[0] / 2 - 88 + 8 + 18 + 8) * gui[2], (gui[1] / 2 - 83 + 142 + 8) * gui[2]);
 		ctx.waitTicks(2);
 		VisualSmokeTest.shot(ctx, "extra_18_inventory_rarity_highlight");
+		ctx.setScreen(() -> chest("Chest", c -> {}));
+		ctx.waitTicks(3);
+		VisualSmokeTest.shot(ctx, "chest_opening");
 		ctx.setScreen(() -> null);
 
 		edit(ctx, cfg -> {

@@ -1,7 +1,6 @@
 package dev.skyvisuals.ui;
 
 import dev.skyvisuals.SkyVisualsClient;
-import dev.skyvisuals.config.ThemePalette;
 import dev.skyvisuals.render.Draw;
 import dev.skyvisuals.render.Fonts;
 import dev.skyvisuals.settings.LiveEffect;
@@ -21,7 +20,7 @@ public final class LiveApply {
 				if (mc.gui != null) mc.gui.hud.getChat().rescaleChat();
 			}
 			case SKY_RELOAD -> SkyboxManager.invalidate();
-			case THEME -> Draw.applyTheme(ThemePalette.byName(SkyVisualsClient.cfg().theme.name));
+			case THEME -> Draw.applyTheme(SkyVisualsClient.cfg().theme);
 			case FONT_RELOAD, NONE -> { }
 		}
 	}

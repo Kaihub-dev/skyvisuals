@@ -38,7 +38,26 @@ public final class SkyVisualsConfig {
 	public Visuals visuals = new Visuals();
 
 	/** Dungeon helpers added in 1.0.38 (the older ones live in {@link SkyBlock}). All off by default. */
+	public enum DungeonPreset { PARTY, FLOOR_7, MINIMAL }
+
+	public static final class DungeonLayout {
+		public boolean party, score, terminals, dragons;
+		public float scale = 1, opacity = .8f;
+		public Map<String, Offset> offsets = new LinkedHashMap<>();
+
+		void sanitize() {
+			scale = clamp(scale, .6F, 1.5F);
+			opacity = clamp(opacity, .2F, 1F);
+			if (offsets == null) offsets = new LinkedHashMap<>();
+			offsets.values().removeIf(java.util.Objects::isNull);
+		}
+	}
+
 	public static final class Dungeons {
+		public boolean partyDashboard;
+		public float hudScale = 1, hudOpacity = .8F;
+		public DungeonPreset preset = DungeonPreset.PARTY;
+		public Map<String, DungeonLayout> layouts = new LinkedHashMap<>();
 		/** Live score estimate (S / S+) from the tab list and sidebar. */
 		public boolean scoreTracker = false;
 		/** Say in party chat when the run reaches 270 (S) and 300 (S+). */
@@ -216,6 +235,7 @@ public final class SkyVisualsConfig {
 
 	/** Block outline, fog, weather. */
 	public static final class World {
+		public float selfScale = 1, playerScale = 1, endermanBossScale = 1;
 		public boolean customOutline = false;
 		@JsonAdapter(HexColorAdapter.class)
 		public int outlineColor = 0xFF8E84B0;
@@ -289,6 +309,7 @@ public final class SkyVisualsConfig {
 
 	/** SkyBlock helpers. They read what the client already shows; see HYPIXEL.md before using them. */
 	public static final class SkyBlock {
+		public boolean sessionTracker;
 		public boolean etherWarp = false;
 		@JsonAdapter(HexColorAdapter.class)
 		public int etherWarpColor = 0xFF55FFAA;
@@ -353,12 +374,63 @@ public final class SkyVisualsConfig {
 		}
 	}
 
+	public enum PaletteSlot { LAGOON, ORCHID, EMBER }
+
+	public static final class Palette {
+		@JsonAdapter(HexColorAdapter.class) public int accent = 0xFF52E5CA;
+		@JsonAdapter(HexColorAdapter.class) public int top = 0xFF12313D;
+		@JsonAdapter(HexColorAdapter.class) public int bottom = 0xFF111328;
+		public float opacity = .95F;
+
+		public Palette() {}
+		Palette(int accent, int top, int bottom) {
+			this.accent = accent;
+			this.top = top;
+			this.bottom = bottom;
+		}
+	}
+
 	public static final class Theme {
+		public boolean custom;
+		public PaletteSlot slot = PaletteSlot.LAGOON;
+		public Palette lagoon = new Palette();
+		public Palette orchid = new Palette(0xFFE9A4FF, 0xFF352047, 0xFF16132A);
+		public Palette ember = new Palette(0xFFFFAF70, 0xFF41202A, 0xFF191526);
+
+		public Palette palette() { return palette(slot); }
+
+		public Palette palette(PaletteSlot slot) {
+			return switch (slot) {
+				case LAGOON -> lagoon;
+				case ORCHID -> orchid;
+				case EMBER -> ember;
+			};
+		}
+
 		/** One of {@code ThemePalette} names. Choosing a theme copies its colors into the color options below. */
 		public String name = "SUNSET";
 	}
 
+	public enum OpenMotion {
+		SLIDE, POP, FADE;
+
+		public float scale(float progress) {
+			return switch (this) {
+				case SLIDE -> .96F + .04F * progress;
+				case POP -> .78F + .22F * progress + .1F * (float) Math.sin(progress * Math.PI);
+				case FADE -> 1;
+			};
+		}
+
+		public float offset(float progress) { return this == SLIDE ? 18 * (1 - progress) : 0; }
+		public int shade(float progress) { return (int) ((1 - progress) * (this == FADE ? 210 : 100)) << 24; }
+	}
+
 	public static final class Animations {
+		public float menuSeconds = .22F;
+		public OpenMotion inventoryMotion = OpenMotion.SLIDE;
+		public OpenMotion chestMotion = OpenMotion.POP;
+		public boolean animateChests = true;
 		/** A new swing never restarts the one that is playing; a request in its second half queues at most one more. Visual only. */
 		public boolean smoothSwing = true;
 		/** Item name popup above custom hotbars (fade + slide up). */
@@ -729,7 +801,15 @@ public final class SkyVisualsConfig {
 	public SkyVisualsConfig sanitize() {
 		if (theme == null) theme = new Theme();
 		if (theme.name == null) theme.name = "SUNSET";
+		if (theme.slot == null) theme.slot = PaletteSlot.LAGOON;
+		if (theme.lagoon == null) theme.lagoon = new Palette();
+		if (theme.orchid == null) theme.orchid = new Theme().orchid;
+		if (theme.ember == null) theme.ember = new Theme().ember;
+		for (Palette p : new Palette[]{theme.lagoon, theme.orchid, theme.ember}) p.opacity = clamp(p.opacity, .5F, 1F);
 		if (animations == null) animations = new Animations();
+		if (animations.inventoryMotion == null) animations.inventoryMotion = OpenMotion.SLIDE;
+		if (animations.chestMotion == null) animations.chestMotion = OpenMotion.POP;
+		animations.menuSeconds = clamp(animations.menuSeconds, 0, .6F);
 		if (commands == null) commands = new Commands();
 		if (itemAnimation == null) itemAnimation = new ItemAnimation();
 		if (chat == null) chat = new Chat();
@@ -738,6 +818,9 @@ public final class SkyVisualsConfig {
 		if (motionBlur == null) motionBlur = new MotionBlur();
 		if (combat == null) combat = new Combat();
 		if (world == null) world = new World();
+		world.selfScale = clamp(world.selfScale, .25F, 1F);
+		world.playerScale = clamp(world.playerScale, .25F, 1F);
+		world.endermanBossScale = clamp(world.endermanBossScale, .25F, 2F);
 		if (skyblock == null) skyblock = new SkyBlock();
 		if (mainMenu == null) mainMenu = new MainMenu();
 		if (cosmetics == null) cosmetics = new Cosmetics();
@@ -754,6 +837,12 @@ public final class SkyVisualsConfig {
 		if (discord == null) discord = new Discord();
 		if (slotLocks == null) slotLocks = new SlotLocks();
 		if (dungeons == null) dungeons = new Dungeons();
+		if (dungeons.preset == null) dungeons.preset = DungeonPreset.PARTY;
+		if (dungeons.layouts == null) dungeons.layouts = new LinkedHashMap<>();
+		dungeons.layouts.values().removeIf(java.util.Objects::isNull);
+		dungeons.layouts.values().forEach(DungeonLayout::sanitize);
+		dungeons.hudScale = clamp(dungeons.hudScale, .6F, 1.5F);
+		dungeons.hudOpacity = clamp(dungeons.hudOpacity, .2F, 1F);
 		if (visuals == null) visuals = new Visuals();
 		if (visuals.colorGrade == null) visuals.colorGrade = ColorGrade.NONE;
 		if (visuals.clickSound == null) visuals.clickSound = ClickSound.VANILLA;

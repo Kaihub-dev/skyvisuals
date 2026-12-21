@@ -10,12 +10,19 @@ import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
-/** Your cape cosmetic on your own player only. Target: {@link AvatarRenderer#extractRenderState} (26.2). */
+/** Local cape cosmetic and independent player model sizes. Target: {@link AvatarRenderer#extractRenderState} (26.2). */
 @Mixin(AvatarRenderer.class)
 abstract class AvatarRendererMixin {
-	/** Target: {@code extractRenderState(AvatarlikeEntity, AvatarRenderState, float)}, TAIL: swap in the chosen cape. */
+	/** Target: {@code extractRenderState(AvatarlikeEntity, AvatarRenderState, float)}, TAIL: adjust the visual state. */
 	@Inject(method = "extractRenderState(Lnet/minecraft/world/entity/Avatar;Lnet/minecraft/client/renderer/entity/state/AvatarRenderState;F)V", at = @At("TAIL"))
-	private void skyvisuals$cape(Avatar entity, AvatarRenderState state, float partialTicks, CallbackInfo ci) {
-		if (SkyVisualsClient.configManager() != null && Cosmetics.isLocalPlayer(state.id)) state.skin = Cosmetics.withCape(state.skin);
+	private void skyvisuals$appearance(Avatar entity, AvatarRenderState state, float partialTicks, CallbackInfo ci) {
+		if (SkyVisualsClient.configManager() == null) return;
+		boolean self = Cosmetics.isLocalPlayer(state.id);
+		if (self) state.skin = Cosmetics.withCape(state.skin);
+		if (!(entity instanceof net.minecraft.world.entity.player.Player)) return;
+		var world = SkyVisualsClient.cfg().world;
+		float factor = self ? world.selfScale : world.playerScale;
+		state.scale *= factor;
+		if (state.nameTagAttachment != null) state.nameTagAttachment = state.nameTagAttachment.multiply(1, factor, 1);
 	}
 }

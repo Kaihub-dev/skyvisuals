@@ -57,6 +57,7 @@ public enum ThemePalette {
 
 	/** Copy this theme's colors into every themed option and select its sky preset (does not enable the sky). */
 	public void applyTo(SkyVisualsConfig cfg) {
+		cfg.theme.custom = false;
 		cfg.theme.name = name();
 		cfg.chat.backgroundColor = panel;
 		cfg.chat.borderColor = border;

@@ -31,7 +31,8 @@ public final class Draw {
 
 	private Draw() {}
 
-	public static void applyTheme(ThemePalette t) {
+	public static void applyTheme(dev.skyvisuals.config.SkyVisualsConfig.Theme theme) {
+		ThemePalette t = ThemePalette.byName(theme.name);
 		PANEL = withOpacity(t.panel | 0xFF000000, 0.9f);
 		PANEL_SOLID = t.panel | 0xFF000000;
 		BORDER = t.border;
@@ -39,6 +40,14 @@ public final class Draw {
 		TEXT_DIM = t.textDim;
 		ACCENT = t.accent;
 		ACCENT_BRIGHT = t.accentBright;
+		if (theme.custom) {
+			var p = theme.palette();
+			ACCENT_BRIGHT = p.accent | 0xFF000000;
+			ACCENT = lerpColor(ACCENT_BRIGHT, 0xFF080C18, .52f);
+			PANEL_SOLID = lerpColor(p.bottom | 0xFF000000, 0xFF090B17, .45f);
+			PANEL = withOpacity(PANEL_SOLID, p.opacity);
+			BORDER = withOpacity(ACCENT_BRIGHT, .45f);
+		}
 	}
 
 	/** Physical pixels per GUI unit at the current pose (GUI scale times any pose scaling). */

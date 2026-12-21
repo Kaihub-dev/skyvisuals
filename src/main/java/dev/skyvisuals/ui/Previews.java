@@ -9,6 +9,10 @@ import dev.skyvisuals.config.ThemePalette;
 import dev.skyvisuals.cosmetics.Accessories;
 import dev.skyvisuals.cosmetics.Cosmetics;
 import dev.skyvisuals.hud.HotbarRenderer;
+import dev.skyvisuals.hud.DungeonHud;
+import dev.skyvisuals.skyblock.PartyDashboard;
+import dev.skyvisuals.skyblock.DungeonParty;
+import dev.skyvisuals.skyblock.SkySession;
 import dev.skyvisuals.render.Draw;
 import dev.skyvisuals.render.Fonts;
 import dev.skyvisuals.render.RoundedRects;
@@ -86,14 +90,23 @@ final class Previews {
 		return Identifier.withDefaultNamespace("textures/item/" + name + ".png");
 	}
 
-	static void render(Category category, GuiGraphicsExtractor g, Font font, SkyVisualsConfig cfg, int x, int y, int w, int h, float time) {
-		Draw.panel(g, x, y, w, h, 6, 0xFF16171B, 0x1AFFFFFF);
-		Controls.spaced(g, font, "PREVIEW", x + 7, y + 6, Draw.TEXT_DIM);
-		String name = font.plainSubstrByWidth(category.title, w / 2);
-		g.text(font, name, x + w - 7 - font.width(name), y + 6, Draw.withOpacity(Draw.TEXT_DIM, 0.6f), false);
-		int sw = w - 12;
-		int sh = Math.clamp(Math.min((int) (h * 0.56F), (int) (sw * 1.2F)), 80, Math.max(80, h - 70));
-		Stage st = new Stage(x + 6, y + 18, sw, sh);
+	static void render(Category category, GuiGraphicsExtractor g, Font font, SkyVisualsConfig cfg, int x, int y, int w, int h, float time,
+			boolean expanded, boolean hover) {
+		Draw.panel(g, x, y, w, h, 7, Draw.lerpColor(Draw.PANEL_SOLID, 0xFF090B19, .62f),
+			hover ? Controls.headingColor() : 0x28FFFFFF);
+		Draw.circle(g, x + 12, y + 12, 2.5f, 0xFF7AE3BC);
+		String title = expanded ? category.title + " preview" : "Live preview";
+		g.text(font, title, x + 20, y + 8, Draw.TEXT, false);
+		String action = expanded ? "Close" : "Expand";
+		g.text(font, action, x + w - font.width(action) - 9, y + 8, Controls.headingColor(), false);
+		int rows = switch (category) {
+			case COSMETICS -> 5;
+			case SKYBOX, MOTION_BLUR -> 2;
+			case MAIN_MENU, COMMANDS, ABOUT, DISCORD, NOW_PLAYING -> 3;
+			default -> 4;
+		};
+		int sh = Math.max(80, h - 38 - rows * (h >= 228 ? 18 : 14));
+		Stage st = new Stage(x + 7, y + 24, w - 14, sh);
 		List<Fact> facts = new ArrayList<>();
 		g.enableScissor(st.x, st.y, st.x + st.w, st.bottom());
 		switch (category) {
@@ -120,19 +133,22 @@ final class Previews {
 		}
 		g.disableScissor();
 		Draw.roundedOutline(g, st.x, st.y, st.w, st.h, 4, 0x30FFFFFF);
-		drawFacts(g, font, facts, st.x, st.bottom() + 8, st.w, y + h - 6);
+		drawFacts(g, font, facts, st.x, st.bottom() + 6, st.w, y + h - 4);
 	}
 
 	private static void drawFacts(GuiGraphicsExtractor g, Font font, List<Fact> facts, int x, int y, int w, int maxY) {
-		for (int i = 0; i < facts.size() && y + 14 <= maxY; i++, y += 16) {
+		int step = Math.clamp((maxY - y) / Math.max(1, facts.size()), 13, 23);
+		for (int i = 0; i < facts.size() && y + 12 <= maxY; i++, y += step) {
 			Fact f = facts.get(i);
-			Draw.roundedRect(g, x, y, w, 14, 5, 0xFF1F2026);
-			String v = font.plainSubstrByWidth(f.value(), w / 2 - (f.swatch() != 0 ? 14 : 2));
-			int vx = x + w - 6 - font.width(v);
-			int labelRoom = vx - (f.swatch() != 0 ? 14 : 4) - (x + 6);
-			g.text(font, font.plainSubstrByWidth(f.label(), labelRoom), x + 6, y + 3, Draw.TEXT_DIM, false);
-			g.text(font, v, vx, y + 3, Draw.TEXT, false);
-			if (f.swatch() != 0) Draw.panel(g, vx - 12, y + 3, 8, 8, 2.5F, f.swatch() | 0xFF000000, 0x66FFFFFF);
+			int ty = y + (step - 8) / 2;
+			if (i > 0) g.fill(x + 2, y, x + w - 2, y + 1, 0x12FFFFFF);
+			int chip = f.swatch() != 0 ? 13 : 0;
+			int room = w - 12 - chip;
+			String v = font.plainSubstrByWidth(f.value(), Math.max(room / 2, room - font.width(f.label())));
+			int vx = x + w - 3 - font.width(v);
+			g.text(font, font.plainSubstrByWidth(f.label(), room - font.width(v)), x + 3, ty, Draw.TEXT_DIM, false);
+			g.text(font, v, vx, ty, Draw.TEXT, false);
+			if (chip != 0) Draw.panel(g, vx - 11, ty - 1, 9, 9, 2, f.swatch() | 0xFF000000, 0x66FFFFFF);
 		}
 	}
 
@@ -170,15 +186,6 @@ final class Previews {
 		if (dim > 0) g.fill(st.x, st.y, st.x + st.w, st.bottom(), Math.round(dim * 255) << 24 | 0x0E0F13);
 	}
 
-	private static void hills(GuiGraphicsExtractor g, Stage st, int back, int front) {
-		float base = st.bottom();
-		Draw.circle(g, st.x + st.w * 0.15F, base + st.h * 0.18F, st.h * 0.42F, back);
-		Draw.circle(g, st.x + st.w * 0.75F, base + st.h * 0.25F, st.h * 0.5F, back);
-		Draw.circle(g, st.x + st.w * 0.45F, base + st.h * 0.42F, st.h * 0.55F, front);
-		Draw.circle(g, st.x + st.w * 1.05F, base + st.h * 0.4F, st.h * 0.48F, front);
-		Draw.circle(g, st.x - st.w * 0.08F, base + st.h * 0.42F, st.h * 0.45F, front);
-	}
-
 	/** Dark studio stage: a soft spotlight in the accent colour and a floor shadow under the subject. */
 	private static void spotlight(GuiGraphicsExtractor g, Stage st, float floorY) {
 		scenery(g, st, 0, 0.72F);
@@ -192,7 +199,7 @@ final class Previews {
 		Draw.roundedRect(g, cx - w / 2, y - 3, w, 6, 3, 0x55000000);
 	}
 
-	private static void icon(GuiGraphicsExtractor g, String item, float x, float y, float size, int color) {
+	static void icon(GuiGraphicsExtractor g, String item, float x, float y, float size, int color) {
 		g.pose().pushMatrix();
 		g.pose().translate(x, y);
 		g.pose().scale(size / 16F, size / 16F);
@@ -204,46 +211,26 @@ final class Previews {
 
 	private static void theme(GuiGraphicsExtractor g, Font font, SkyVisualsConfig cfg, Stage st, float time, List<Fact> facts) {
 		ThemePalette t = ThemePalette.byName(cfg.theme.name);
-		int[] stops = SkyColors.stops(t.skyPreset, t);
-		int band = st.h / (stops.length - 1) + 1;
-		for (int i = 0; i < stops.length - 1; i++) g.fillGradient(st.x, st.y + i * band, st.x + st.w, st.y + (i + 1) * band, stops[i] | 0xFF000000, stops[i + 1] | 0xFF000000);
-		// a little settings window in the theme
-		int ww = st.w - 20;
-		int wh = Math.min(st.h - 24, 96);
-		int wx = st.x + 10;
-		int wy = st.y + (st.h - wh) / 2;
-		Draw.panel(g, wx, wy + 2, ww, wh, 7, 0x55000000, 0);
-		Draw.panel(g, wx, wy, ww, wh, 7, t.panel | 0xF0000000, t.border);
-		Draw.circle(g, wx + 9, wy + 9, 3.5F, t.accentBright | 0xFF000000);
-		g.text(font, "Sky Visuals", wx + 16, wy + 5, t.text | 0xFF000000, false);
-		int side = ww * 2 / 5;
-		String[] tabs = {"Theme", "Chat", "HUD", "World"};
-		int sel = (int) (time / 1.5F) % tabs.length;
-		for (int i = 0; i < tabs.length && wy + 20 + i * 13 + 11 < wy + wh; i++) {
-			int ty = wy + 20 + i * 13;
-			if (i == sel) Draw.roundedRect(g, wx + 4, ty - 2, side - 4, 11, 4, t.accent | 0xFF000000);
-			g.text(font, font.plainSubstrByWidth(tabs[i], side - 10), wx + 8, ty, (i == sel ? t.text : t.textDim) | 0xFF000000, false);
+		ThemeLandscape.draw(g, t, st.x, st.y, st.w, st.h);
+		int bar = Math.min(182, st.w - 14);
+		int bx = st.cx() - bar / 2;
+		int by = st.bottom() - 26;
+		Draw.panel(g, bx, by, bar, 20, 5, Draw.withOpacity(Draw.PANEL_SOLID, .94f), Draw.BORDER);
+		float slot = bar / 9f;
+		int current = (int) (time * .65f) % 9;
+		Draw.roundedRect(g, bx + slot * current + 1, by + 1, slot - 2, 18, 4, Draw.ACCENT);
+		Draw.roundedOutline(g, bx + slot * current + 1, by + 1, slot - 2, 18, 4, Draw.ACCENT_BRIGHT);
+		float size = Math.min(16, slot - 2);
+		for (int i = 0; i < 9; i++) icon(g, HOTBAR_ICONS[i], bx + slot * (i + .5f) - size / 2, by + 10 - size / 2, size, 0xFFFFFFFF);
+		if (st.h > 95) {
+			String name = pretty(HOTBAR_ICONS[current].toUpperCase(Locale.ROOT));
+			int tw = font.width(name);
+			Draw.panel(g, st.cx() - tw / 2 - 6, by - 20, tw + 12, 15, 4, Draw.withOpacity(Draw.PANEL_SOLID, .88f), Draw.BORDER);
+			g.text(font, name, st.cx() - tw / 2, by - 16, t.text, false);
 		}
-		int rx = wx + side + 6;
-		int rw = ww - side - 12;
-		boolean on = (time % 2.4F) < 1.2F;
-		float knob = MainMenuScreen.easeOut(((time % 1.2F)) / 0.25F);
-		float pos = on ? knob : 1 - knob;
-		g.text(font, "Toggle", rx, wy + 22, t.textDim | 0xFF000000, false);
-		Draw.roundedRect(g, rx + rw - 18, wy + 21, 18, 9, 4.5F, Draw.lerpColor(0xFF44454E, t.accent | 0xFF000000, pos));
-		Draw.circle(g, rx + rw - 13.5F + pos * 9, wy + 25.5F, 3.5F, 0xFFFFFFFF);
-		g.text(font, "Slider", rx, wy + 38, t.textDim | 0xFF000000, false);
-		float sv = 0.5F + 0.4F * (float) Math.sin(time * 1.3);
-		Draw.roundedRect(g, rx, wy + 50, rw, 3, 1.5F, 0xFF44454E);
-		Draw.roundedRect(g, rx, wy + 50, rw * sv, 3, 1.5F, t.accentBright | 0xFF000000);
-		Draw.circle(g, rx + rw * sv, wy + 51.5F, 3.5F, 0xFFFFFFFF);
-		if (wy + 62 + 12 < wy + wh) {
-			Draw.panel(g, rx, wy + 62, rw, 12, 5, t.accent | 0xFF000000, t.accentBright | 0xFF000000);
-			g.text(font, "Save", rx + (rw - font.width("Save")) / 2, wy + 64, 0xFFFFFFFF, false);
-		}
-		facts.add(new Fact("Theme", pretty(cfg.theme.name)));
-		facts.add(new Fact("Accent", "", t.accent));
-		facts.add(new Fact("Highlight", "", t.accentBright));
+		facts.add(new Fact("Theme", pretty(cfg.theme.custom ? cfg.theme.slot.name() : cfg.theme.name)));
+		facts.add(new Fact(cfg.theme.custom ? "Slot fill" : "Accent", dev.skyvisuals.config.HexColorAdapter.toHex(Draw.ACCENT).replace("#FF", "#"), Draw.ACCENT));
+		facts.add(new Fact(cfg.theme.custom ? "Accent" : "Highlight", dev.skyvisuals.config.HexColorAdapter.toHex(Draw.ACCENT_BRIGHT).replace("#FF", "#"), Draw.ACCENT_BRIGHT));
 		facts.add(new Fact("Sky", pretty(t.skyPreset.name())));
 	}
 
@@ -279,6 +266,30 @@ final class Previews {
 
 	private static void animations(GuiGraphicsExtractor g, Font font, SkyVisualsConfig.Animations a, Stage st, float time, List<Fact> facts) {
 		daySky(g, st, time);
+		if (a.inventoryOpen) {
+			float cycle = 1.45F + a.inventoryOpenSeconds;
+			boolean chest = a.animateChests && (int) (time / cycle) % 2 == 1;
+			var motion = chest ? a.chestMotion : a.inventoryMotion;
+			float progress = dev.skyvisuals.anim.Easing.outCubic((time % cycle) / a.inventoryOpenSeconds);
+			float k = Math.min((st.w - 14) / 176F, (st.h - 45) / 76F);
+			if (k > 0) {
+				g.pose().pushMatrix();
+				g.pose().translate(st.cx(), st.y + (st.h - 39) / 2F + motion.offset(progress) * k);
+				g.pose().scale(k * motion.scale(progress), k * motion.scale(progress));
+				g.pose().translate(-88, -38);
+				Draw.panel(g, 0, 0, 176, 76, 4, 0xFFC6C6C6, 0xFF363636);
+				g.text(font, chest ? "Chest" : "Inventory", 8, 6, 0xFF404040, false);
+				for (int i = 0; i < 27; i++) {
+					int x = 7 + i % 9 * 18, y = 17 + i / 9 * 18;
+					g.fill(x, y, x + 18, y + 18, 0xFFFFFFFF);
+					g.fill(x, y, x + 17, y + 17, 0xFF505050);
+					g.fill(x + 1, y + 1, x + 17, y + 17, 0xFF8B8B8B);
+					if (chest ? i % 3 == 1 : i % 4 == 0) icon(g, HOTBAR_ICONS[(i / 3) % 9], x + 1, y + 1, 16, 0xFFFFFFFF);
+				}
+				if (progress < 1) g.fill(0, 0, 176, 76, motion.shade(progress));
+				g.pose().popMatrix();
+			}
+		}
 		int slots = 9;
 		float scale = Math.min(1.2F, (st.w - 10) / 182F);
 		float bx = st.cx() - 91 * scale;
@@ -309,8 +320,13 @@ final class Previews {
 		}
 		facts.add(new Fact("Smooth swing", onOff(a.smoothSwing)));
 		facts.add(new Fact("Name popup", onOff(a.namePopup)));
-		facts.add(new Fact("Hotbar slide", onOff(a.hotbarScroll)));
-		facts.add(new Fact("Inventory open", onOff(a.inventoryOpen)));
+		if (a.inventoryOpen) {
+			facts.add(new Fact("Inventory", dev.skyvisuals.settings.SettingsRegistry.prettyEnum(a.inventoryMotion.name())));
+			facts.add(new Fact("Chests", a.animateChests ? dev.skyvisuals.settings.SettingsRegistry.prettyEnum(a.chestMotion.name()) : "Off"));
+		} else {
+			facts.add(new Fact("Hotbar slide", onOff(a.hotbarScroll)));
+			facts.add(new Fact("Inventory open", "Off"));
+		}
 	}
 
 	private static void combat(GuiGraphicsExtractor g, Font font, SkyVisualsConfig.Combat c, Stage st, float time, List<Fact> facts) {
@@ -414,11 +430,13 @@ final class Previews {
 	private static void hud(GuiGraphicsExtractor g, Font font, SkyVisualsConfig.Hud hud, Stage st, float time, List<Fact> facts) {
 		daySky(g, st, time);
 		float scale = Math.min(1F, (st.w - 10) / (float) HotbarRenderer.WIDTH);
-		int barY = st.bottom() - 26;
+		boolean vanilla = hud.hotbarStyle == SkyVisualsConfig.HotbarStyle.VANILLA;
+		float barScale = vanilla ? scale : Math.min((st.w - 6f) / HotbarRenderer.WIDTH, scale * hud.hotbarScale);
+		int barY = st.bottom() - Math.round(24 * barScale) - 5;
 		g.pose().pushMatrix();
-		g.pose().translate(st.x + (st.w - HotbarRenderer.WIDTH * scale) / 2F, barY);
-		g.pose().scale(scale, scale);
-		if (hud.hotbarStyle == SkyVisualsConfig.HotbarStyle.VANILLA) {
+		g.pose().translate(st.x + (st.w - HotbarRenderer.WIDTH * barScale) / 2F, barY);
+		g.pose().scale(barScale, barScale);
+		if (vanilla) {
 			g.blitSprite(RenderPipelines.GUI_TEXTURED, Identifier.withDefaultNamespace("hud/hotbar"), 1, 1, 182, 22);
 			g.blitSprite(RenderPipelines.GUI_TEXTURED, Identifier.withDefaultNamespace("hud/hotbar_selection"), 0, 0, 24, 23);
 			for (int i = 0; i < 9; i++) {
@@ -429,29 +447,29 @@ final class Previews {
 				}
 			}
 		} else {
-			float s = Math.min(1, hud.hotbarScale);
-			g.pose().scale(s, s);
 			HotbarRenderer.drawBar(g, font, hud, 0, i -> ItemStack.EMPTY, null);
+			for (int i = 0; i < 9; i++) icon(g, HOTBAR_ICONS[i], 4 + i * 20, 4, 16, 0xFFFFFFFF);
 		}
 		g.pose().popMatrix();
-		// hearts row above the bar
-		if (hud.healthStyle == SkyVisualsConfig.StatStyle.VANILLA) {
-			float hs = scale;
-			for (int i = 0; i < 10; i++) {
-				float hx = st.x + (st.w - HotbarRenderer.WIDTH * scale) / 2F + i * 8 * hs;
-				float beat = i == (int) (time * 4) % 10 ? -1.5F : 0;
-				g.pose().pushMatrix();
-				g.pose().translate(hx, barY - 11 + beat);
-				g.pose().scale(hs, hs);
-				g.blitSprite(RenderPipelines.GUI_TEXTURED, Identifier.withDefaultNamespace("hud/heart/container"), 0, 0, 9, 9);
-				g.blitSprite(RenderPipelines.GUI_TEXTURED, Identifier.withDefaultNamespace("hud/heart/full"), 0, 0, 9, 9);
-				g.pose().popMatrix();
+		g.pose().pushMatrix();
+		g.pose().translate(st.cx() - 91 * scale, barY - 12);
+		g.pose().scale(scale, scale);
+		for (int i = 0; i < 10; i++) {
+			if (hud.healthStyle == SkyVisualsConfig.StatStyle.VANILLA) {
+				int y = i == (int) (time * 4) % 10 ? -1 : 0;
+				g.blitSprite(RenderPipelines.GUI_TEXTURED, Identifier.withDefaultNamespace("hud/heart/container"), i * 8, y, 9, 9);
+				g.blitSprite(RenderPipelines.GUI_TEXTURED, Identifier.withDefaultNamespace("hud/heart/full"), i * 8, y, 9, 9);
 			}
-		} else if (hud.healthStyle != SkyVisualsConfig.StatStyle.DISABLED) {
-			g.text(font, "❤ 20 / 20", st.x + 6, barY - 11, 0xFFFF5555, true);
+			if (hud.hungerStyle == SkyVisualsConfig.StatStyle.VANILLA) {
+				g.blitSprite(RenderPipelines.GUI_TEXTURED, Identifier.withDefaultNamespace("hud/food_empty"), 173 - i * 8, 0, 9, 9);
+				g.blitSprite(RenderPipelines.GUI_TEXTURED, Identifier.withDefaultNamespace("hud/food_full"), 173 - i * 8, 0, 9, 9);
+			}
 		}
+		dev.skyvisuals.hud.StatRenderer.preview(g, hud);
+		g.pose().popMatrix();
 		facts.add(new Fact("Hotbar", pretty(hud.hotbarStyle.name())));
 		facts.add(new Fact("Health", pretty(hud.healthStyle.name())));
+		facts.add(new Fact("Hunger", pretty(hud.hungerStyle.name())));
 		facts.add(new Fact("Hotbar size", String.format(Locale.ROOT, "%.2fx", hud.hotbarScale)));
 	}
 
@@ -510,6 +528,20 @@ final class Previews {
 				float ry = st.y + ((time * 160 + i * 53) % (st.h + 20)) - 20;
 				g.fill((int) rx, (int) ry, (int) rx + 1, (int) ry + 6, 0x66C8DCFF);
 			}
+		}
+		if (w.selfScale < 1 || w.playerScale < 1 || w.endermanBossScale != 1) {
+			int ground = st.bottom() - 10;
+			for (int i = 0; i < 2; i++) {
+				int x = st.x + st.w * (1 + 2 * i) / 4;
+				int size = Math.round(Math.min(st.w * .6F, st.h * .76F) * (i == 0 ? w.selfScale : w.playerScale));
+				shadow(g, x, ground, size * .4F);
+				figure().draw(g, Figure.yourSkin(), m -> Figure.idle(m, time), -4, i == 0 ? 20 : -20,
+					x - size / 4, ground - size, x + size / 4, ground);
+			}
+			facts.add(new Fact("You", Math.round(w.selfScale * 100) + "%"));
+			facts.add(new Fact("Others", Math.round(w.playerScale * 100) + "%"));
+			facts.add(new Fact("Enderman boss", Math.round(w.endermanBossScale * 100) + "%"));
+			return;
 		}
 		float size = Math.min(st.w * 0.3F, st.h * 0.32F);
 		float bob = (float) Math.sin(time * 1.5) * 2;
@@ -586,7 +618,7 @@ final class Previews {
 	}
 
 	private static void sky(GuiGraphicsExtractor g, Font font, SkyVisualsConfig cfg, Stage st, float time, List<Fact> facts) {
-		SkyboxSettings s = SkyboxSelector.select(cfg.skybox, null);
+		SkyboxSettings s = SkyboxSelector.select(cfg.skybox, dev.skyvisuals.SkyVisualsClient.settings().skyTarget());
 		if (s == null) {
 			daySky(g, st, time);
 			facts.add(new Fact("Sky", "Vanilla"));
@@ -630,7 +662,7 @@ final class Previews {
 				mode = pretty(s.mode.name());
 			}
 		}
-		hills(g, st, 0xCC1E2A22, 0xEE141C17);
+		if (s.mode == SkyVisualsConfig.SkyboxMode.PRESET) ThemeLandscape.treeline(g, st.x, st.y, st.w, st.h);
 		facts.add(new Fact("Sky", mode));
 		facts.add(new Fact("Brightness", String.format(Locale.ROOT, "%.2f", s.brightness)));
 	}
@@ -675,6 +707,15 @@ final class Previews {
 
 	private static void skyblock(GuiGraphicsExtractor g, Font font, SkyVisualsConfig.SkyBlock sb, Stage st, float time, List<Fact> facts) {
 		daySky(g, st, time);
+		if (sb.sessionTracker) {
+			var stats = SkySession.stats();
+			DungeonHud.drawSession(g, font, st.cx() - DungeonHud.SESSION_W / 2, st.cy() - DungeonHud.SESSION_H / 2, stats);
+			facts.add(new Fact("Time", stats.time()));
+			facts.add(new Fact("Gained", stats.earned()));
+			facts.add(new Fact("Spent", stats.spent()));
+			facts.add(new Fact("Coins / h", stats.hourly()));
+			return;
+		}
 		float size = Math.min(st.w * 0.2F, st.h * 0.2F);
 		float cy = st.y + st.h * 0.68F;
 		boolean valid = (time % 3) < 2.2F;
@@ -719,13 +760,13 @@ final class Previews {
 	}
 
 	private static void cosmetics(GuiGraphicsExtractor g, SkyVisualsConfig.Cosmetics c, Stage st, float time, List<Fact> facts) {
-		float floor = st.y + st.h * 0.9F;
+		float floor = st.y + st.h * 0.92F;
 		spotlight(g, st, floor);
-		int boxH = (int) (st.h * 0.66F);
+		int boxH = (int) Math.min(st.h * 0.75F, st.w * .7F);
 		int cx = st.cx();
 		shadow(g, cx, floor, boxH * 0.4F);
-		// your skin, seen turning from behind to the side, wearing the outfit exactly as the world draws it
-		float yaw = 160 + (float) Math.sin(time * 0.6) * 35;
+		// your skin, seen turning through a full rotation, wearing the outfit exactly as the world draws it
+		float yaw = 150 + time * 28;
 		figure().draw(g, Figure.yourSkin(), m -> Figure.idle(m, time), Figure.Outfit.of(c, time * 20), -5, yaw,
 			cx - boxH / 4, (int) floor - boxH, cx + boxH / 4, (int) floor);
 		facts.add(new Fact("Cape", pretty(c.cape)));
@@ -798,6 +839,29 @@ final class Previews {
 	/** The Wither King room: the job application over the altar, dragon outlines counting down, a terracotta timer. */
 	private static void dungeons(GuiGraphicsExtractor g, Font font, SkyVisualsConfig.SkyBlock sb, Stage st, float time, List<Fact> facts) {
 		scenery(g, st, time, 0.55F);
+		var d = dev.skyvisuals.SkyVisualsClient.cfg().dungeons;
+		if (d.partyDashboard) {
+			PartyDashboard party = SkySession.PARTY;
+			if (party.members().isEmpty()) {
+				party = new PartyDashboard();
+				party.update(List.of(new DungeonParty.Member("You", "Mage", 32), new DungeonParty.Member("Alex", "Tank", 28),
+					new DungeonParty.Member("Sam", "Archer", 35)));
+				party.onLine("You are ready!", "You");
+				party.onLine("Alex is not ready!", "You");
+				g.text(font, "Example", st.x + 5, st.y + 4, Draw.TEXT_DIM, false);
+			}
+			float scale = Math.min(d.hudScale, (st.w - 6f) / DungeonHud.PARTY_W);
+			g.pose().pushMatrix();
+			g.pose().translate(st.cx() - DungeonHud.PARTY_W * scale / 2, st.cy() - 27 * scale);
+			g.pose().scale(scale, scale);
+			DungeonHud.drawParty(g, font, 0, 0, party);
+			g.pose().popMatrix();
+			facts.add(new Fact("HUD scale", Math.round(d.hudScale * 100) + "%"));
+			facts.add(new Fact("Score", onOff(d.scoreTracker)));
+			facts.add(new Fact("Terminals", onOff(d.terminalTracker)));
+			facts.add(new Fact("Dragons", onOff(d.dragonHud)));
+			return;
+		}
 		if (sb.relicJobSign) {
 			int h = (int) (st.h * 0.62F);
 			int w = h * 512 / 704;

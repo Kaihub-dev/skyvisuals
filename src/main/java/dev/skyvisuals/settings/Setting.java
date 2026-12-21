@@ -23,6 +23,7 @@ public abstract sealed class Setting<T> permits Setting.Bool, Setting.Num, Setti
 	private final Function<SkyVisualsConfig, T> getter;
 	private final BiConsumer<SkyVisualsConfig, T> setter;
 	private final Supplier<T> defaultValue;
+	private final Function<SkyVisualsConfig, T> contextualDefault;
 	private Predicate<SkyVisualsConfig> visibleIf = c -> true;
 
 	protected Setting(Builder<T, ?> b) {
@@ -33,6 +34,7 @@ public abstract sealed class Setting<T> permits Setting.Bool, Setting.Num, Setti
 		this.effect = b.effect;
 		this.getter = Objects.requireNonNull(b.getter);
 		this.setter = Objects.requireNonNull(b.setter);
+		this.contextualDefault = b.contextualDefault;
 		this.defaultValue = b.defaultValue != null ? b.defaultValue : () -> b.getter.apply(new SkyVisualsConfig());
 		if (b.visibleIf != null) this.visibleIf = b.visibleIf;
 	}
@@ -54,12 +56,16 @@ public abstract sealed class Setting<T> permits Setting.Bool, Setting.Num, Setti
 		return defaultValue.get();
 	}
 
+	private T defaultFor(SkyVisualsConfig cfg) {
+		return contextualDefault == null ? defaultValue() : contextualDefault.apply(cfg);
+	}
+
 	public void reset(SkyVisualsConfig cfg) {
-		set(cfg, defaultValue());
+		set(cfg, defaultFor(cfg));
 	}
 
 	public boolean isDefault(SkyVisualsConfig cfg) {
-		return Objects.equals(get(cfg), defaultValue());
+		return Objects.equals(get(cfg), defaultFor(cfg));
 	}
 
 	public boolean isVisible(SkyVisualsConfig cfg) {
@@ -217,6 +223,7 @@ public abstract sealed class Setting<T> permits Setting.Bool, Setting.Num, Setti
 		Function<SkyVisualsConfig, T> getter;
 		BiConsumer<SkyVisualsConfig, T> setter;
 		Supplier<T> defaultValue;
+		Function<SkyVisualsConfig, T> contextualDefault;
 		Predicate<SkyVisualsConfig> visibleIf;
 
 		@SuppressWarnings("unchecked")
@@ -230,6 +237,7 @@ public abstract sealed class Setting<T> permits Setting.Bool, Setting.Num, Setti
 		public B category(Category c) { this.category = c; return self(); }
 		public B effect(LiveEffect e) { this.effect = e; return self(); }
 		public B bind(Function<SkyVisualsConfig, T> g, BiConsumer<SkyVisualsConfig, T> s) { this.getter = g; this.setter = s; return self(); }
+		public B contextualDefault(Function<SkyVisualsConfig, T> d) { this.contextualDefault = d; return self(); }
 		public B defaultValue(Supplier<T> d) { this.defaultValue = d; return self(); }
 		public B visibleIf(Predicate<SkyVisualsConfig> p) { this.visibleIf = p; return self(); }
 	}

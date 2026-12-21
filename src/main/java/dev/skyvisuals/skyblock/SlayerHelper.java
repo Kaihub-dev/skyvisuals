@@ -15,10 +15,15 @@ import net.minecraft.sounds.SoundEvents;
 import net.minecraft.util.ARGB;
 import net.minecraft.util.Util;
 import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.decoration.ArmorStand;
+import net.minecraft.world.entity.monster.EnderMan;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.phys.Vec3;
 
 import java.util.ArrayList;
+import java.util.HashSet;
+import java.util.Set;
+import java.util.UUID;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -32,6 +37,7 @@ public final class SlayerHelper {
 	private static final int RADIUS = 14;
 	public static final SlayerTracker TRACKER = new SlayerTracker();
 	private static final List<BlockPos> BEACONS = new ArrayList<>();
+	private static final Set<UUID> MARKED_BOSSES = new HashSet<>();
 	private static int ticks;
 	private static boolean seraphNearby;
 
@@ -46,13 +52,49 @@ public final class SlayerHelper {
 		TRACKER.onChat(ChatText.plain(message.getString()), Util.getMillis());
 	}
 
+	private static boolean bossLabel(Entity e) {
+		Component name = e.getCustomName();
+		if (name == null) return false;
+		String label = ChatText.plain(name.getString()).toLowerCase(Locale.ROOT);
+		return label.contains("voidgloom seraph") || label.contains("enderman boss");
+	}
+
+	public static boolean isEndermanBoss(EnderMan mob) {
+		return MARKED_BOSSES.contains(mob.getUUID()) || bossLabel(mob);
+	}
+
+	// SkyBlock can place the boss label on a separate stand above the mob.
+	private static void findBossLabels(LocalPlayer player) {
+		MARKED_BOSSES.clear();
+		var level = player.level();
+		for (ArmorStand tag : level.getEntitiesOfClass(ArmorStand.class, player.getBoundingBox().inflate(48), SlayerHelper::bossLabel)) {
+			EnderMan nearest = null;
+			double best = Double.MAX_VALUE;
+			for (EnderMan mob : level.getEntitiesOfClass(EnderMan.class, tag.getBoundingBox().inflate(1, 4, 1))) {
+				double dy = tag.getY() - mob.getY();
+				double dx = tag.getX() - mob.getX(), dz = tag.getZ() - mob.getZ();
+				double horizontal = dx * dx + dz * dz;
+				if (dy < 1 || dy > 4 || horizontal > 1 || !mob.isAlive()) continue;
+				double distance = horizontal + Math.pow(dy - mob.getBbHeight(), 2);
+				if (distance < best) {
+					nearest = mob;
+					best = distance;
+				}
+			}
+			if (nearest != null) MARKED_BOSSES.add(nearest.getUUID());
+		}
+	}
+
 	public static void tick(Minecraft mc) {
 		ticks++;
 		LocalPlayer player = mc.player;
 		if (player == null || mc.level == null) {
+			MARKED_BOSSES.clear();
 			BEACONS.clear();
 			return;
 		}
+		if (SkyVisualsClient.cfg().world.endermanBossScale == 1) MARKED_BOSSES.clear();
+		else if (ticks % 4 == 0) findBossLabels(player);
 		if (cfg().slayerTracker && ticks % 10 == 0) TRACKER.onSidebar(Sidebar.lines(mc), Util.getMillis());
 		if (!cfg().beaconHelper) {
 			BEACONS.clear();

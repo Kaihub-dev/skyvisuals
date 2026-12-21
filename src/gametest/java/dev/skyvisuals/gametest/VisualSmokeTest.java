@@ -32,12 +32,88 @@ public class VisualSmokeTest implements FabricClientGameTest {
 			mc.resizeGui();
 		});
 		ctx.waitTicks(2);
+		edit(ctx, cfg -> SkyVisualsClient.settings().resetAll(cfg));
 		for (dev.skyvisuals.settings.Tab t : dev.skyvisuals.settings.Tab.values()) {
 			ctx.setScreen(() -> new SettingsScreen(null, t.sections.getFirst()));
 			ctx.waitTicks(5);
 			VisualSmokeTest.shot(ctx, "settings_title_" + t.name().toLowerCase(Locale.ROOT));
 		}
+		edit(ctx, cfg -> cfg.theme.custom = true);
+		ctx.setScreen(() -> new SettingsScreen(null, Category.THEME));
+		ctx.waitTicks(6);
+		shot(ctx, "custom_theme");
+		edit(ctx, cfg -> cfg.dungeons.partyDashboard = true);
+		ctx.setScreen(() -> new SettingsScreen(null, Category.DUNGEONS));
+		ctx.waitTicks(6);
+		shot(ctx, "party_preview");
+		edit(ctx, cfg -> cfg.skyblock.sessionTracker = true);
+		ctx.setScreen(() -> new SettingsScreen(null, Category.SKYBLOCK));
+		ctx.waitTicks(4);
+		tab(ctx, FIRST_CONTROL + 2);
+		ctx.getInput().pressKey(GLFW.GLFW_KEY_ENTER);
+		ctx.waitTick();
+		ctx.getInput().typeChars("-250.5");
+		ctx.waitTicks(2);
+		shot(ctx, "transfer_dialog");
+		ctx.getInput().pressKey(GLFW.GLFW_KEY_ENTER);
+		ctx.waitTick();
+		check(ctx.computeOnClient(mc -> dev.skyvisuals.skyblock.SkySession.stats().net() == -2505),
+			"manual transfer entered through settings adjusts profit");
+		ctx.runOnClient(mc -> dev.skyvisuals.skyblock.SkySession.reset());
+		edit(ctx, cfg -> cfg.animations.inventoryOpen = true);
+		ctx.setScreen(() -> new SettingsScreen(null, Category.ANIMATIONS));
+		ctx.waitTicks(8);
+		shot(ctx, "opening_preview");
+		edit(ctx, cfg -> SkyVisualsClient.settings().resetAll(cfg));
+
+		// The theme gallery and a dropdown longer than one page must work without a mouse.
+		ctx.setScreen(() -> new SettingsScreen(null, Category.THEME));
+		ctx.waitTicks(2);
+		tab(ctx, FIRST_CONTROL);
+		ctx.getInput().pressKey(GLFW.GLFW_KEY_RIGHT);
+		ctx.waitTick();
+		check(ctx.computeOnClient(mc -> SkyVisualsClient.cfg().theme.name.equals("NIGHT")), "Right selects the Night landscape");
+		ctx.getInput().pressKey(GLFW.GLFW_KEY_LEFT);
+		ctx.waitTick();
+		ctx.setScreen(() -> new SettingsScreen(null, Category.COSMETICS));
+		ctx.waitTicks(2);
+		tab(ctx, FIRST_CONTROL + 6);
+		ctx.getInput().pressKey(GLFW.GLFW_KEY_ENTER);
+		ctx.waitTick();
+		ctx.getInput().pressKey(GLFW.GLFW_KEY_UP);
+		ctx.waitTick();
+		shot(ctx, "settings_buddy_dropdown");
+		ctx.getInput().pressKey(GLFW.GLFW_KEY_ENTER);
+		ctx.waitTick();
+		check(ctx.computeOnClient(mc -> {
+			var choices = ((dev.skyvisuals.settings.Setting.Choice) SkyVisualsClient.settings().byId("cosmetics.shoulder")).options();
+			return SkyVisualsClient.cfg().cosmetics.shoulder.equals(choices.getLast());
+		}), "Up wraps to the last buddy beyond the first dropdown page");
+		edit(ctx, cfg -> SkyVisualsClient.settings().resetAll(cfg));
+
+		// Check compact navigation and the enlarged preview at high GUI scale.
+		ctx.runOnClient(mc -> {
+			mc.options.guiScale().set(3);
+			mc.resizeGui();
+		});
+		ctx.setScreen(() -> new SettingsScreen(null, Category.THEME));
+		ctx.waitTicks(6);
+		shot(ctx, "settings_compact");
+		int guiScale = ctx.computeOnClient(mc -> mc.getWindow().getGuiScale());
+		int width = ctx.computeOnClient(mc -> mc.getWindow().getGuiScaledWidth());
+		int height = ctx.computeOnClient(mc -> mc.getWindow().getGuiScaledHeight());
+		ctx.getInput().setCursorPos((width - 51) * guiScale, (height - 26) * guiScale);
+		ctx.getInput().pressMouse(GLFW.GLFW_MOUSE_BUTTON_LEFT);
+		ctx.waitTicks(3);
+		shot(ctx, "settings_expanded");
+		ctx.getInput().pressKey(GLFW.GLFW_KEY_ESCAPE);
+		ctx.waitTicks(1);
+		check(ctx.computeOnClient(mc -> mc.gui.screen() instanceof SettingsScreen), "Escape returns from the expanded preview");
 		ctx.setScreen(() -> null);
+		ctx.runOnClient(mc -> {
+			mc.options.guiScale().set(2);
+			mc.resizeGui();
+		});
 
 		try (TestSingleplayerContext world = ctx.worldBuilder().create()) {
 			world.getConnection().waitForChunksRender();
@@ -50,7 +126,55 @@ public class VisualSmokeTest implements FabricClientGameTest {
 			ctx.waitTicks(20);
 			VisualSmokeTest.shot(ctx, "world_01_vanilla_defaults");
 
-			edit(ctx, cfg -> StylePreset.apply(cfg));
+			edit(ctx, cfg -> {
+				cfg.world.selfScale = .5F;
+				cfg.world.playerScale = .35F;
+				cfg.world.endermanBossScale = 1.5F;
+			});
+			check(ctx.computeOnClient(mc -> {
+				var other = new net.minecraft.client.player.RemotePlayer(mc.level,
+					new com.mojang.authlib.GameProfile(java.util.UUID.randomUUID(), "TestPlayer"));
+				var mob = new net.minecraft.world.entity.monster.EnderMan(net.minecraft.world.entity.EntityTypes.ENDERMAN, mc.level);
+				other.setId(900001);
+				mob.setId(900002);
+				var renderer = mc.getEntityRenderDispatcher();
+				java.util.function.ToDoubleFunction<net.minecraft.world.entity.LivingEntity> scale = e ->
+					((net.minecraft.client.renderer.entity.state.LivingEntityRenderState) renderer.getRenderer(e).createRenderState(e, 0)).scale;
+				if (scale.applyAsDouble(mob) != 1F) return false;
+				mob.setCustomName(Component.literal("Voidgloom Seraph IV"));
+				return scale.applyAsDouble(mc.player) == .5F && scale.applyAsDouble(other) == .35F
+					&& scale.applyAsDouble(mob) == 1.5F && mob.getScale() == 1F && mc.player.getScale() == 1F;
+			}), "independent player and boss scales preserve regular Endermen and entity physics");
+			check(ctx.computeOnClient(mc -> {
+				var level = mc.level;
+				var pos = mc.player.position().add(3, 0, 0);
+				var tag = new net.minecraft.world.entity.decoration.ArmorStand(level, pos.x, pos.y + 2.9, pos.z);
+				tag.setCustomName(Component.literal("Voidgloom Seraph IV"));
+				var boss = new net.minecraft.world.entity.monster.EnderMan(net.minecraft.world.entity.EntityTypes.ENDERMAN, level);
+				var nearby = new net.minecraft.world.entity.monster.EnderMan(net.minecraft.world.entity.EntityTypes.ENDERMAN, level);
+				boss.setPos(pos);
+				nearby.setPos(pos.add(.8, 0, 0));
+				var entities = java.util.List.of(tag, boss, nearby);
+				try {
+					for (int i = 0; i < entities.size(); i++) {
+						entities.get(i).setId(900003 + i);
+						level.addEntity(entities.get(i));
+					}
+					for (int i = 0; i < 4; i++) dev.skyvisuals.skyblock.SlayerHelper.tick(mc);
+					return dev.skyvisuals.skyblock.SlayerHelper.isEndermanBoss(boss)
+						&& !dev.skyvisuals.skyblock.SlayerHelper.isEndermanBoss(nearby);
+				} finally {
+					for (var e : entities) level.removeEntity(e.getId(), net.minecraft.world.entity.Entity.RemovalReason.DISCARDED);
+				}
+			}), "a separate Voidgloom label matches only the nearest Enderman");
+			ctx.runOnClient(mc -> mc.options.setCameraType(net.minecraft.client.CameraType.THIRD_PERSON_FRONT));
+			ctx.waitTicks(5);
+			shot(ctx, "small_player");
+			ctx.runOnClient(mc -> mc.options.setCameraType(net.minecraft.client.CameraType.FIRST_PERSON));
+			edit(ctx, cfg -> {
+				cfg.world.selfScale = cfg.world.playerScale = cfg.world.endermanBossScale = 1;
+				StylePreset.apply(cfg);
+			});
 			ctx.runOnClient(mc -> {
 				mc.gui.hud.getChat().addClientSystemMessage(Component.literal("<Steve> hello there!"));
 				mc.gui.hud.getChat().addClientSystemMessage(Component.literal("Party > Alex: ready?"));
@@ -137,10 +261,10 @@ public class VisualSmokeTest implements FabricClientGameTest {
 			VisualSmokeTest.shot(ctx, "world_13_reset_all_back_to_vanilla");
 
 			try {
+				interaction(ctx);
 				NewFeatureChecks.run(ctx, world);
 				ExtraFeatureChecks.run(ctx, world);
 				RelicSignChecks.run(ctx, world);
-				interaction(ctx);
 			} catch (java.io.IOException e) {
 				throw new java.io.UncheckedIOException(e);
 			}
@@ -169,17 +293,19 @@ public class VisualSmokeTest implements FabricClientGameTest {
 		double scale = ctx.computeOnClient(mc -> (double) mc.getWindow().getGuiScale());
 		int gw = ctx.computeOnClient(mc -> mc.getWindow().getGuiScaledWidth());
 		int gh = ctx.computeOnClient(mc -> mc.getWindow().getGuiScaledHeight());
-		int pw = Math.min(gw - 16, 600);
-		int ph = Math.min(gh - 16, 360);
+		int pw = Math.min(gw - 20, 744);
+		int ph = Math.min(gh - 20, 430);
 		int px = (gw - pw) / 2;
 		int py = (gh - ph) / 2;
-		ctx.getInput().setCursorPos((px + pw - 19) * scale, (py + 15) * scale);
+		ctx.getInput().setCursorPos((px + pw - 19) * scale, (py + 19) * scale);
 		ctx.getInput().pressMouse(GLFW.GLFW_MOUSE_BUTTON_LEFT);
 		ctx.waitTicks(2);
 		VisualSmokeTest.shot(ctx, "ui_02_unsaved_changes_dialog");
 		check(ctx.computeOnClient(mc -> mc.gui.screen() instanceof SettingsScreen), "close with unsaved changes keeps the screen open");
 		ctx.getInput().pressKey(GLFW.GLFW_KEY_ESCAPE);
 		ctx.waitTicks(1);
+
+		check(ctx.computeOnClient(mc -> mc.gui.screen() instanceof SettingsScreen), "Escape dismisses only the unsaved changes dialog");
 
 		// Escape saves and closes.
 		ctx.getInput().pressKey(GLFW.GLFW_KEY_ESCAPE);
@@ -188,9 +314,10 @@ public class VisualSmokeTest implements FabricClientGameTest {
 		String saved = ctx.computeOnClient(mc -> Files.readString(SkyVisualsClient.configManager().file()));
 		check(saved.contains("\"enabled\": true"), "Escape wrote the change to skyvisuals.json");
 
-		// Dropdown via keyboard.
+		// Open under the stationary cursor. It must not move keyboard focus to the last row.
 		ctx.setScreen(() -> new SettingsScreen(null, Category.HUD));
 		ctx.waitTicks(2);
+		ctx.getInput().setCursorPos((gw / 2.0) * scale, (gh / 2.0) * scale);
 		tab(ctx, FIRST_CONTROL + 1); // after the "Edit layout" button
 		ctx.getInput().pressKey(GLFW.GLFW_KEY_ENTER);
 		ctx.waitTicks(1);

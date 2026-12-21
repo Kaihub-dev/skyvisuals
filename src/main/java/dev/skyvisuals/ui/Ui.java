@@ -33,6 +33,9 @@ interface Ui {
 			return false;
 		}
 
+		default void scroll(double amount) {
+		}
+
 		default void mouseReleased() {
 		}
 

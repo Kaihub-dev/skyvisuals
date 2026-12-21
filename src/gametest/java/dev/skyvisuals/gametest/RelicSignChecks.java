@@ -51,6 +51,31 @@ final class RelicSignChecks {
 			return party.size() == 1 && party.get(0).cls().equals("Mage") && party.get(0).level() == 45;
 		}), "the tab list entry is read as a level 45 Mage");
 		VisualSmokeTest.shot(ctx, "relic_sign_front");
+		VisualSmokeTest.edit(ctx, cfg -> {
+			cfg.dungeons.partyDashboard = true;
+			cfg.skyblock.sessionTracker = true;
+		});
+		s.runCommand("team add svpurse");
+		s.runCommand("team modify svpurse prefix \"Purse: 1,00\"");
+		s.runCommand("scoreboard players set 0 svsb 2");
+		s.runCommand("team join svpurse 0");
+		ctx.waitTicks(26);
+		s.runCommand("tellraw @a \"You are now ready! (1/5)\"");
+		s.runCommand("team modify svpurse prefix \"Purse: 1,35\"");
+		ctx.waitTicks(22);
+		check(ctx.computeOnClient(mc -> {
+			var party = dev.skyvisuals.skyblock.SkySession.PARTY;
+			return !party.members().isEmpty() && party.status(party.members().getFirst()).equals("Ready")
+				&& party.members().getFirst().cls().equals("Mage");
+		}), "party dashboard joins class and readiness");
+		check(ctx.computeOnClient(mc -> dev.skyvisuals.skyblock.SkySession.stats().net() == 3500), "purse delta reaches the session HUD");
+		VisualSmokeTest.shot(ctx, "session_and_party");
+		s.runCommand("scoreboard players reset 0 svsb");
+		s.runCommand("team remove svpurse");
+		VisualSmokeTest.edit(ctx, cfg -> {
+			cfg.dungeons.partyDashboard = false;
+			cfg.skyblock.sessionTracker = false;
+		});
 		s.runCommand("tp @p 54.5 7 47.5 180 -30");
 		ctx.waitTicks(10);
 		VisualSmokeTest.shot(ctx, "relic_sign_close_party_row");

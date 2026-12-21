@@ -272,7 +272,39 @@ panel color options, recolors the settings screen and selects the matching sky p
 Overcast Storm). It does not switch the custom sky on. Any single color can be changed afterwards in Chat or HUD;
 choosing a theme again resets them. The Sunset Clouds shader takes its gradient colors from the active theme.
 
+Under **Interface → Theme**, enable **Custom theme**. Lagoon, Orchid and Ember each remember an accent,
+two gradient colors and menu opacity. Use **Apply colors** to copy the palette to chat and the hotbar.
+Selecting a landscape returns to its standard colors and keeps the three custom palettes for later.
+
+### Player size
+
+**World & Sky → World** has separate sliders for your own character and other players from 25% to 100%.
+The model, armor and attached cosmetics scale together. **Enderman boss size** separately scales a Voidgloom
+Seraph or named Enderman boss from 25% to 200% (default 100%). Detection uses the boss name or a nearby
+armor stand label. Unmarked Endermen keep their normal size. Hitboxes, camera height and reach stay unchanged.
+
+### Dungeon layouts and session tracking
+
+Under **SkyBlock → Dungeons**, choose Party, Floor 7 or Minimal and press **Load preset**. Adjust panel visibility,
+scale and opacity, then use **Edit layout** to move the panels. **Store in preset** replaces that slot with the
+current positions and settings for the dashboard, score, terminals and dragons. Press Save to keep the changes.
+The presets leave party chat commands and puzzle helpers alone.
+
+The party dashboard reads dungeon tab entries and Party Finder joins. A ready message or explicit ready marker
+updates the player's status. A question mark means no status was observed. The list resets between worlds.
+
+Under **SkyBlock → SkyBlock**, turn on **Session stats and profit**. The first visible Purse or Piggy balance
+sets the baseline. The panel shows elapsed time, increases, spending, net change, hourly rate after one minute,
+run summaries and Slayer kills. Use **Exclude** to remove the latest purse change or **Adjust** to correct an
+older transfer. Enter +1000 for a 1,000 coin bank deposit or -1000 for a withdrawal. The adjustment changes net
+profit and the hourly rate, leaving observed earnings and spending intact. Use one method per transfer. The tracker sees
+only changes between samples, so simultaneous transactions are combined. It does not price unsold items or track
+bank balances. Reset the session when switching profiles. Disconnecting clears the totals.
+
 ### `animations`
+
+In **Interface → Animations**, turn on **Inventory & chest motion** to see a looping preview. When
+**Animate chests** is enabled, the preview alternates between the inventory and chest styles.
 
 | Option | Default | Effect |
 |---|---|---|
@@ -281,7 +313,10 @@ choosing a theme again resets them. The Sunset Clouds shader takes its gradient 
 | `namePopupFadeIn`, `namePopupHold`, `namePopupFadeOut` | 0.3, 0.5, 0.3 s | Popup timing (ease-out) |
 | `hotbarScroll` | true | Custom hotbar styles: highlight slides to the new slot (ease-out), slightly enlarged while moving |
 | `hotbarScrollSeconds` | 0.15 | Slide duration |
-| `inventoryOpen`, `inventoryOpenSeconds` | false, 0.18 s | Inventories and chests fade in from dark, slide up and grow slightly when opened (ease-out) |
+| `menuSeconds` | 0.22 s | Duration of category transitions, zero for instant switching |
+| `inventoryOpen`, `inventoryOpenSeconds` | false, 0.18 s | Enable inventory and chest motion and set its duration |
+| `inventoryMotion`, `chestMotion` | Slide, Pop | Select Slide, Pop or Fade for each screen type |
+| `animateChests` | true | Include chests when inventory motion is enabled |
 | `themedSlotHighlight` | false | Hovered inventory slot gets a rounded highlight in the theme accent |
 
 ### `motionBlur`
@@ -467,12 +502,17 @@ build without auto update.
 
 ## Settings screen
 
-Custom screen built on the 26.2 screen system (no Cloth Config). Sidebar with search (matches across all
-categories), categories, scrollable controls (pill toggles, sliders with click-to-type values, dropdowns, an
-HSV + alpha color picker with hex field, validated path fields), live preview column, "Reset category" / "Reset all"
-with confirmation, an unsaved-changes indicator and dialog. Keyboard: Tab / Shift+Tab move focus, Enter/Space
-activate, arrows adjust sliders and dropdowns (Shift = ×10), Ctrl+S saves, right-click a row resets it. The About page
-has "Apply style" (the reference look: rounded chat with tabs and Inter, rounded hotbar, info panel, Sunset Clouds sky).
+Choose a tab in the sidebar, then a section across the top. **Ctrl+Tab** and **Ctrl+Shift+Tab** cycle sections.
+**Ctrl+F** searches all tabs. Press Enter to focus the first match. Click the preview to enlarge it, or use the
+**Preview** button at small window sizes. Escape returns from an enlarged preview to the settings.
+
+Click a theme landscape to apply its colors. Choosing the same theme again restores its palette. Tab and Shift+Tab
+move focus, Enter or Space activates the focused control, and arrows adjust sliders and choices. Hold Shift to step
+sliders ten increments at a time or click a number to type an exact value. Right-click a setting to reset it.
+**Reset tab** covers all sections in that tab. Both tab and global resets ask for confirmation.
+
+Changes apply immediately. **Ctrl+S** and **Save** write changes to disk. Escape saves and closes the menu.
+The close button lets you save, discard pending edits or keep editing.
 
 ## In-game test notes
 

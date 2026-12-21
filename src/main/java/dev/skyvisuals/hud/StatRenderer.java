@@ -58,6 +58,20 @@ public final class StatRenderer {
 		}
 	}
 
+	/** Representative values at preview-local coordinates, using the live HUD's colors, shapes and font. */
+	public static void preview(GuiGraphicsExtractor g, SkyVisualsConfig.Hud cfg) {
+		switch (cfg.healthStyle) {
+			case NUMERIC -> numeric(g, "❤ 16 / 20", 0, 0, HEALTH, false, cfg.hudFontFamily);
+			case BAR -> bar(g, 0, 0, .8f, 0, HEALTH, "16 / 20", cfg);
+			default -> { }
+		}
+		switch (cfg.hungerStyle) {
+			case NUMERIC -> numeric(g, "18 / 20 ☕", 182, 0, FOOD, true, cfg.hudFontFamily);
+			case BAR -> bar(g, 182 - BAR_W, 0, .9f, 0, FOOD, "18 / 20", cfg);
+			default -> { }
+		}
+	}
+
 	private static void numeric(GuiGraphicsExtractor g, String text, int x, int y, int color, boolean alignRight, String family) {
 		Font font = Minecraft.getInstance().font;
 		Component c = Fonts.literal(text, family);

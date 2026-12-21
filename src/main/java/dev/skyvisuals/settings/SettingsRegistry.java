@@ -137,6 +137,8 @@ public final class SettingsRegistry {
 	}
 
 	public void resetCategory(SkyVisualsConfig cfg, Category c) {
+		if (c == Category.THEME) cfg.theme = new SkyVisualsConfig.Theme();
+		if (c == Category.DUNGEONS) DungeonPresets.reset(cfg);
 		if (c == Category.SKYBOX) {
 			SkyVisualsConfig fresh = new SkyVisualsConfig();
 			cfg.skybox = fresh.skybox;
@@ -793,6 +795,15 @@ public final class SettingsRegistry {
 
 	private void registerWorld() {
 		Category c = Category.WORLD;
+		add(num(c, "world.selfScale", "Your player size", .25F, 1, .05F).unit("x")
+			.desc("Small players in third person. Camera, reach and hitboxes stay the same.")
+			.bind(cfg -> cfg.world.selfScale, (cfg, v) -> cfg.world.selfScale = v).build());
+		add(num(c, "world.playerScale", "Other player size", .25F, 1, .05F).unit("x")
+			.desc("Shrink other players independently of your own character.")
+			.bind(cfg -> cfg.world.playerScale, (cfg, v) -> cfg.world.playerScale = v).build());
+		add(num(c, "world.endermanBossScale", "Enderman boss size", .25F, 2, .05F).unit("x")
+			.desc("Voidgloom Seraph and named Enderman bosses. 1x keeps the original size. Ordinary Endermen are unchanged.")
+			.bind(cfg -> cfg.world.endermanBossScale, (cfg, v) -> cfg.world.endermanBossScale = v).build());
 		add(enumChoice(c, "visuals.colorGrade", "Colour filter", SkyVisualsConfig.ColorGrade.class,
 			cfg -> cfg.visuals.colorGrade, (cfg, v) -> cfg.visuals.colorGrade = v, LiveEffect.NONE));
 		add(num(c, "visuals.colorGradeStrength", "Filter strength", 0, 1, 0.05F)
@@ -976,6 +987,9 @@ public final class SettingsRegistry {
 
 	private void registerSkyBlock() {
 		Category c = Category.SKYBLOCK;
+		add(bool(c, "skyblock.sessionTracker", "Session stats and profit")
+			.desc("Track purse changes, elapsed time, dungeon runs and Slayer kills during this connection.")
+			.bind(cfg -> cfg.skyblock.sessionTracker, (cfg, v) -> cfg.skyblock.sessionTracker = v).build());
 		add(bool(c, "skyblock.etherWarp", "Ether warp outline")
 			.desc("While sneaking with an ether-merged item: outlines the target block, green if you can land there")
 			.bind(cfg -> cfg.skyblock.etherWarp, (cfg, v) -> cfg.skyblock.etherWarp = v).build());
@@ -1019,6 +1033,15 @@ public final class SettingsRegistry {
 
 	private void registerDungeons() {
 		Category c = Category.DUNGEONS;
+		add(bool(c, "dungeons.partyDashboard", "Party dashboard")
+			.desc("Class, level and readiness from the dungeon tab list and ready messages. ? means unknown.")
+			.bind(cfg -> cfg.dungeons.partyDashboard, (cfg, v) -> cfg.dungeons.partyDashboard = v).build());
+		add(enumChoice(c, "dungeons.preset", "Dungeon HUD preset", SkyVisualsConfig.DungeonPreset.class,
+			cfg -> cfg.dungeons.preset, (cfg, v) -> cfg.dungeons.preset = v, LiveEffect.NONE));
+		add(num(c, "dungeons.hudScale", "Dungeon HUD scale", .6F, 1.5F, .05F).unit("x")
+			.bind(cfg -> cfg.dungeons.hudScale, (cfg, v) -> cfg.dungeons.hudScale = v).build());
+		add(num(c, "dungeons.hudOpacity", "Panel opacity", .2F, 1, .05F)
+			.bind(cfg -> cfg.dungeons.hudOpacity, (cfg, v) -> cfg.dungeons.hudOpacity = v).build());
 		add(bool(c, "skyblock.relicJobSign", "Job application at the relic altar")
 			.desc("In the F7 / M7 Wither King room: a giant Job Application over the relic cauldrons, with your party written in")
 			.bind(cfg -> cfg.skyblock.relicJobSign, (cfg, v) -> cfg.skyblock.relicJobSign = v).build());
@@ -1093,6 +1116,25 @@ public final class SettingsRegistry {
 			.options(() -> Arrays.stream(ThemePalette.values()).map(Enum::name).toList())
 			.display(SettingsRegistry::prettyEnum)
 			.bind(cfg -> cfg.theme.name, (cfg, v) -> ThemePalette.byName(v).applyTo(cfg)).build());
+		add(bool(c, "theme.custom", "Custom theme").effect(LiveEffect.THEME)
+			.bind(cfg -> cfg.theme.custom, (cfg, v) -> cfg.theme.custom = v).build());
+		java.util.function.Predicate<SkyVisualsConfig> custom = cfg -> cfg.theme.custom;
+		add(new Setting.ChoiceBuilder().category(c).id("theme.slot").label("Custom palette").visibleIf(custom)
+			.options(() -> Arrays.stream(SkyVisualsConfig.PaletteSlot.values()).map(Enum::name).toList())
+			.display(SettingsRegistry::prettyEnum).effect(LiveEffect.THEME)
+			.bind(cfg -> cfg.theme.slot.name(), (cfg, v) -> cfg.theme.slot = SkyVisualsConfig.PaletteSlot.valueOf(v)).build());
+		var defaults = new SkyVisualsConfig.Theme();
+		add(color(c, "theme.accent", "Accent").visibleIf(custom).effect(LiveEffect.THEME)
+			.contextualDefault(cfg -> defaults.palette(cfg.theme.slot).accent)
+			.bind(cfg -> cfg.theme.palette().accent, (cfg, v) -> cfg.theme.palette().accent = v | 0xFF000000).build());
+		add(color(c, "theme.top", "Gradient top").visibleIf(custom).effect(LiveEffect.THEME)
+			.contextualDefault(cfg -> defaults.palette(cfg.theme.slot).top)
+			.bind(cfg -> cfg.theme.palette().top, (cfg, v) -> cfg.theme.palette().top = v | 0xFF000000).build());
+		add(color(c, "theme.bottom", "Gradient bottom").visibleIf(custom).effect(LiveEffect.THEME)
+			.contextualDefault(cfg -> defaults.palette(cfg.theme.slot).bottom)
+			.bind(cfg -> cfg.theme.palette().bottom, (cfg, v) -> cfg.theme.palette().bottom = v | 0xFF000000).build());
+		add(num(c, "theme.opacity", "Menu opacity", .5F, 1F, .05F).visibleIf(custom).effect(LiveEffect.THEME)
+			.bind(cfg -> cfg.theme.palette().opacity, (cfg, v) -> cfg.theme.palette().opacity = v).build());
 		add(enumChoice(c, "visuals.clickSound", "Button click sound", SkyVisualsConfig.ClickSound.class,
 			cfg -> cfg.visuals.clickSound, (cfg, v) -> cfg.visuals.clickSound = v, LiveEffect.NONE));
 		add(num(c, "visuals.clickVolume", "Click volume", 0, 1, 0.05F)
@@ -1103,6 +1145,9 @@ public final class SettingsRegistry {
 
 	private void registerAnimations() {
 		Category c = Category.ANIMATIONS;
+		add(num(c, "animations.menuSeconds", "Category transition", 0, .6F, .01F).unit(" s")
+			.desc("Set to zero to switch tabs and sections instantly.")
+			.bind(cfg -> cfg.animations.menuSeconds, (cfg, v) -> cfg.animations.menuSeconds = v).build());
 		add(bool(c, "animations.smoothSwing", "Smooth swing")
 			.desc("Clicking again in the second half of a swing starts it over; earlier clicks are ignored, so no extra swing plays after you stop. Visual only, attack timing is unchanged")
 			.bind(cfg -> cfg.animations.smoothSwing, (cfg, v) -> cfg.animations.smoothSwing = v).build());
@@ -1122,9 +1167,15 @@ public final class SettingsRegistry {
 		add(num(c, "animations.hotbarScrollSeconds", "Slide duration", 0.01F, 1, 0.01F).unit(" s")
 			.visibleIf(cfg -> cfg.animations.hotbarScroll)
 			.bind(cfg -> cfg.animations.hotbarScrollSeconds, (cfg, v) -> cfg.animations.hotbarScrollSeconds = v).build());
-		add(bool(c, "animations.inventoryOpen", "Inventory open animation")
+		add(bool(c, "animations.inventoryOpen", "Inventory & chest motion")
 			.desc("Inventories and chests fade in and slide up when opened")
 			.bind(cfg -> cfg.animations.inventoryOpen, (cfg, v) -> cfg.animations.inventoryOpen = v).build());
+		add(enumChoice(c, "animations.inventoryMotion", "Inventory style", SkyVisualsConfig.OpenMotion.class,
+			cfg -> cfg.animations.inventoryMotion, (cfg, v) -> cfg.animations.inventoryMotion = v, LiveEffect.NONE));
+		add(bool(c, "animations.animateChests", "Animate chests").visibleIf(cfg -> cfg.animations.inventoryOpen)
+			.bind(cfg -> cfg.animations.animateChests, (cfg, v) -> cfg.animations.animateChests = v).build());
+		add(enumChoice(c, "animations.chestMotion", "Chest style", SkyVisualsConfig.OpenMotion.class,
+			cfg -> cfg.animations.chestMotion, (cfg, v) -> cfg.animations.chestMotion = v, LiveEffect.NONE));
 		add(num(c, "animations.inventoryOpenSeconds", "Open duration", 0.05F, 1, 0.01F).unit(" s")
 			.visibleIf(cfg -> cfg.animations.inventoryOpen)
 			.bind(cfg -> cfg.animations.inventoryOpenSeconds, (cfg, v) -> cfg.animations.inventoryOpenSeconds = v).build());

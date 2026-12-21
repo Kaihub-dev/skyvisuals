@@ -88,7 +88,7 @@ public final class WardrobeScreen extends Screen {
 	@Override
 	public void onClose() {
 		cfg().lore = lore.text().strip();
-		SkyVisualsClient.configManager().save();
+		if (!(parent instanceof SettingsScreen)) SkyVisualsClient.configManager().save();
 		minecraft.gui.setScreen(parent);
 	}
 

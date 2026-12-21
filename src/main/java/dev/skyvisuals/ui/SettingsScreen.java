@@ -3,8 +3,12 @@ package dev.skyvisuals.ui;
 import dev.skyvisuals.SkyVisualsClient;
 import dev.skyvisuals.config.ConfigManager;
 import dev.skyvisuals.config.SkyVisualsConfig;
+import dev.skyvisuals.config.ThemePalette;
 import dev.skyvisuals.render.Draw;
 import dev.skyvisuals.settings.Category;
+import dev.skyvisuals.settings.DungeonPresets;
+import dev.skyvisuals.skyblock.SkySession;
+import dev.skyvisuals.skyblock.SessionStats;
 import dev.skyvisuals.settings.LiveEffect;
 import dev.skyvisuals.settings.Setting;
 import dev.skyvisuals.settings.SettingsRegistry;
@@ -29,19 +33,17 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * The settings screen: a header (logo, search, save, close), a row of tabs, and the tab's sections one under the
- * other on rounded cards, with a live preview of the section you are looking at on the right. Edits apply at once;
+ * A category rail, section selector and matching live preview. Edits apply at once;
  * Escape or Save writes the file; closing with the X asks about unsaved changes. UI only: option definitions,
  * validation and resets live in {@link SettingsRegistry}.
  */
 public class SettingsScreen extends Screen implements Ui {
-	private static final int HEADER_H = 36;
-	private static final int TABS_H = 22;
-	private static final int FOOTER_H = 24;
-	private static final int PREVIEW_W = 168;
-	private static final int RADIUS = 10;
+	private static final int HEADER_H = 38;
+	private static final int TABS_H = 23;
+	private static final int FOOTER_H = 28;
+	private static final int RADIUS = 9;
 
-	private enum Fixed { SEARCH, RESET_TAB, RESET_ALL, SAVE, CLOSE }
+	private enum Fixed { SEARCH, RESET_TAB, RESET_ALL, SAVE, CLOSE, PREVIEW }
 
 	private final @Nullable Screen parent;
 	private final SettingsRegistry registry = SkyVisualsClient.settings();
@@ -49,10 +51,15 @@ public class SettingsScreen extends Screen implements Ui {
 	private SkyVisualsConfig snapshot;
 	private boolean dirty;
 	private Tab tab;
-	/** Section to scroll to on the next layout (the one the screen was opened on). */
-	private @Nullable Category pendingSection;
-	/** The section the screen was opened on: keyboard focus starts at its first row until another tab is picked. */
-	private @Nullable Category openedSection;
+	private Category section;
+	private boolean expanded;
+	private Category expandedSection;
+	private Category searchPreview;
+	private boolean draggingScroll;
+	private double gripOffset;
+	private long savedAt = -2000;
+	private Controls.@Nullable Control hovered;
+	private long hoverStart;
 	private final TextInput search = new TextInput("", 40, c -> c >= 32 && c != 127);
 	private double scroll;
 	private int contentHeight;
@@ -60,13 +67,13 @@ public class SettingsScreen extends Screen implements Ui {
 	private @Nullable Popup popup;
 	private final long openedAt = Util.getMillis();
 	private long tabChangedAt = Util.getMillis();
-	/** The accent line under the open tab, eased toward it every frame. */
-	private float underlineX, underlineW = -1, underlineAlpha = 1;
-
+	private int transitionDirection = 1;
+	private Tab previousTab;
 	// layout, recomputed every frame
 	private int px, py, pw, ph;
 	private int contentX, contentY, contentW, contentH;
-	private boolean showPreview;
+	private int rail, previewW;
+	private boolean compact, showPreview;
 	private final List<Controls.Control> visible = new ArrayList<>();
 	private final Map<Controls.Control, Category> sectionOf = new IdentityHashMap<>();
 
@@ -74,13 +81,14 @@ public class SettingsScreen extends Screen implements Ui {
 		this(parent, Category.THEME);
 	}
 
-	/** Opens on the tab holding {@code initial}, scrolled to that section. */
+	/** Opens on the tab holding {@code initial}, showing that section. */
 	public SettingsScreen(@Nullable Screen parent, Category initial) {
 		super(Component.literal("Sky Visuals"));
 		this.parent = parent;
 		this.tab = initial.tab();
-		this.pendingSection = initial == tab.sections.getFirst() ? null : initial;
-		this.openedSection = initial;
+		this.previousTab = tab;
+		this.section = initial;
+		this.searchPreview = initial;
 		this.snapshot = ConfigManager.copy(SkyVisualsClient.cfg());
 	}
 
@@ -122,7 +130,7 @@ public class SettingsScreen extends Screen implements Ui {
 		return (Util.getMillis() - openedAt) / 1000f;
 	}
 
-	private long shareCopiedAt;
+	private long shareCopiedAt, presetStoredAt = -2000;
 
 	/** Reads a share code from the clipboard and, after asking, puts its settings in place (unsaved until Save). */
 	private void importShareCode() {
@@ -154,7 +162,16 @@ public class SettingsScreen extends Screen implements Ui {
 		return false;
 	}
 
+	@Override
+	protected void init() {
+		recomputeDirty();
+		draggingScroll = false;
+		layout();
+	}
+
 	private void save() {
+		blurFocus();
+		savedAt = Util.getMillis();
 		SkyVisualsClient.configManager().save();
 		snapshot = ConfigManager.copy(cfg());
 		dirty = false;
@@ -198,7 +215,7 @@ public class SettingsScreen extends Screen implements Ui {
 		return controlCache.computeIfAbsent(s.id, id -> switch (s) {
 			case Setting.Bool b -> new Controls.Toggle(b);
 			case Setting.Num n -> new Controls.Slider(n);
-			case Setting.Choice c -> new Controls.Dropdown(c);
+			case Setting.Choice c -> c.id.equals("theme.name") ? new Controls.Themes(c) : new Controls.Dropdown(c);
 			case Setting.Color c -> new Controls.ColorSwatch(c);
 			case Setting.Text t -> new Controls.TextField(t);
 		});
@@ -215,7 +232,7 @@ public class SettingsScreen extends Screen implements Ui {
 				// Search shows matches even when their row is hidden by another option (sky rows depend on the edited dimension).
 				if (!s.isVisible(cfg) && s.category == Category.SKYBOX) continue;
 				if (s.category != last) {
-					add(out, section(s.category, true), s.category);
+					add(out, section(s.category), s.category);
 					last = s.category;
 				}
 				add(out, controlFor(s), s.category);
@@ -223,10 +240,7 @@ public class SettingsScreen extends Screen implements Ui {
 			if (out.isEmpty()) out.add(note("No settings match \"" + search.text() + "\"", Draw.TEXT_DIM));
 			return out;
 		}
-		for (Category c : tab.sections) {
-			add(out, section(c, false), c);
-			for (Controls.Control row : sectionRows(c, cfg)) add(out, row, c);
-		}
+		for (Controls.Control row : sectionRows(section, cfg)) add(out, row, section);
 		return out;
 	}
 
@@ -257,10 +271,20 @@ public class SettingsScreen extends Screen implements Ui {
 					+ ". Missing images fall back to the vanilla sky."
 					+ (SkyboxManager.sequenceStatus().isEmpty() ? "" : " Frame sequence: " + SkyboxManager.sequenceStatus() + "."), Draw.TEXT_DIM)));
 			}
-			case THEME -> out.add(cached("theme.note", () -> new Controls.Note(() ->
-				"A theme sets the colors of the chat, hotbar and this screen, and picks the matching sky preset "
-					+ "(the custom sky itself stays on or off). Override single colors afterwards in HUD & Chat; "
-					+ "choosing a theme again resets them to the theme.", Draw.TEXT_DIM)));
+			case THEME -> {
+				out.add(1, cached("theme.note", () -> new Controls.Note(() ->
+					"Applies to menus, chat and the hotbar. Also picks a sky preset without turning custom skies on. Selecting a theme again resets custom colors.", Draw.TEXT_DIM)));
+				int sound = out.indexOf(controlFor(registry.byId("visuals.clickSound")));
+				if (cfg.theme.custom) {
+					out.add(sound++, cached("theme.copy", () -> new Controls.Action("Chat and hotbar", () -> "Apply colors", () -> {
+						cfg().chat.accentColor = cfg().hud.selectedSlotColor = Draw.ACCENT;
+						cfg().chat.backgroundColor = cfg().hud.hotbarBackgroundColor = Draw.PANEL_SOLID;
+						cfg().chat.borderColor = cfg().hud.borderColor = Draw.BORDER;
+						recomputeDirty();
+					})));
+				}
+				out.add(sound, header("Menu sounds"));
+			}
 			case COMMANDS -> {
 				out.add(0, cached("commands.note", () -> new Controls.Note(() ->
 					"When on, party !commands are answered automatically (!tps, !warp, !f1-!f7, !m1-!m7, !k1-!k5, !stats). !dt only shows a banner.", Draw.TEXT_DIM)));
@@ -298,6 +322,17 @@ public class SettingsScreen extends Screen implements Ui {
 			case MAIN_MENU -> out.add(cached("menu.note", () -> new Controls.Note(() ->
 				"Shown the next time the title screen opens. The Vanilla menu button switches back until the game restarts.", Draw.TEXT_DIM)));
 			case SKYBLOCK -> {
+				if (cfg.skyblock.sessionTracker) {
+					out.add(1, cached("session.exclude", () -> new Controls.Action("Last purse change",
+						() -> "Exclude " + SessionStats.coins(SkySession.stats().lastChange()), () -> SkySession.stats().excludeLast())));
+					out.add(2, cached("session.correct", () -> new Controls.Action("Corrections",
+						() -> "Adjust " + SessionStats.coins(SkySession.stats().corrections()), () -> openPopup(new TransferDialog(this)))));
+					out.add(3, cached("session.reset", () -> new Controls.Action("Session stats", () -> "Reset session",
+						() -> openPopup(new ConfirmDialog(this, "Reset session?", "Clear this session's coin totals, runs and Slayer kills?",
+							List.of(new ConfirmDialog.Choice("Reset", true, SkySession::reset),
+								new ConfirmDialog.Choice("Cancel", false, () -> {})), null)))));
+					out.add(4, note("Exclude the latest purse change or adjust net profit for an earlier transfer. Use only one per transfer. Unsold loot is excluded.", Draw.TEXT_DIM));
+				}
 				out.add(0, cached("skyblock.note", () -> new Controls.Note(() ->
 					"These read what your client already shows (chat, sidebar, blocks near you) and draw on your screen; "
 						+ "shortcut keys send one command per press. Check HYPIXEL.md before using them on a server.", Draw.TEXT_DIM)));
@@ -310,8 +345,21 @@ public class SettingsScreen extends Screen implements Ui {
 						"Shortcut " + (idx + 1))));
 				}
 			}
-			case DUNGEONS -> out.add(cached("dungeons.note", () -> new Controls.Note(() ->
+			case DUNGEONS -> {
+				out.add(2, cached("preset.apply", () -> new Controls.Action("Switch layout", () -> "Load preset", () -> {
+					DungeonPresets.load(cfg());
+					recomputeDirty();
+				})));
+				out.add(3, cached("preset.save", () -> new Controls.Action("Current layout", () -> Util.getMillis() - presetStoredAt < 1400 ? "Stored!" : "Store in preset", () -> {
+					DungeonPresets.store(cfg());
+					recomputeDirty();
+					presetStoredAt = Util.getMillis();
+				})));
+				out.add(4, cached("preset.edit", () -> new Controls.Action("Panel positions", () -> "Edit layout",
+					() -> minecraft.gui.setScreen(new HudEditorScreen(this)))));
+				out.add(cached("dungeons.note", () -> new Controls.Note(() ->
 				"Read from the sidebar, tab list, chat and particles your client already gets; drawn on your screen only. Options marked (risky) show things through walls or solve for you: Hypixel may not allow them. None of them click for you.", Draw.TEXT_DIM)));
+			}
 			case SLOT_LOCKING -> {
 				out.add(0, cached("slotLocks.note", () -> new Controls.Note(() ->
 					"In any inventory: tap the lock key over a slot to lock or unlock it. Hold the key and drag from an inventory slot "
@@ -347,7 +395,7 @@ public class SettingsScreen extends Screen implements Ui {
 			}
 			case COSMETICS -> {
 				out.add(0, cached("cosmetics.note", () -> new Controls.Note(() ->
-					"Only you see these, on your own player (third person, F5). Nothing is sent to the server or other players.", Draw.TEXT_DIM)));
+					"Press F5 to see your outfit in third person.", Draw.TEXT_DIM)));
 				out.add(1, cached("cosmetics.wardrobe", () -> new Controls.Action("Wardrobe", () -> "Open wardrobe",
 					() -> this.minecraft.gui.setScreen(new WardrobeScreen(this)))));
 				out.add(cached("cosmetics.folder", () -> new Controls.Action("Custom cape image", () -> "Open folder", () -> {
@@ -388,8 +436,8 @@ public class SettingsScreen extends Screen implements Ui {
 		return controlCache.computeIfAbsent("header." + title, k -> new Controls.Header(title));
 	}
 
-	private Controls.Control section(Category c, boolean compact) {
-		return controlCache.computeIfAbsent("section." + c + compact, k -> new Section(c, compact));
+	private Controls.Control section(Category c) {
+		return controlCache.computeIfAbsent("section." + c, k -> new Section(c));
 	}
 
 	private Controls.Control note(String text, int color) {
@@ -435,88 +483,63 @@ public class SettingsScreen extends Screen implements Ui {
 		return rows;
 	}
 
-	/** A section's title, its colour bar and one line of description; compact in search results. */
-	private static final class Section extends Controls.Control {
-		final Category category;
-		private final boolean compact;
-
-		Section(Category category, boolean compact) {
-			super(null);
-			this.category = category;
-			this.compact = compact;
-		}
-
-		@Override
-		int height(Ui ui) {
-			return compact ? 20 : 36;
-		}
-
-		@Override
-		boolean focusable() {
-			return false;
-		}
-
-		@Override
-		void render(Ui ui, GuiGraphicsExtractor g, int mx, int my, boolean focused) {
-			Font font = ui.font();
-			int top = y + (compact ? 6 : 10);
-			int end = Controls.spaced(g, font, category.title.toUpperCase(java.util.Locale.ROOT), x + 3, top, Controls.headingColor());
-			g.fill(end + 8, top + 4, x + w - 2, top + 5, 0x12FFFFFF);
-			if (!compact) g.text(font, font.plainSubstrByWidth(category.description, w - 8), x + 3, top + 13, Draw.TEXT_DIM, false);
-		}
-
-		@Override
-		void renderControl(Ui ui, GuiGraphicsExtractor g, int mx, int my, boolean focused) {
-		}
-
-		@Override
-		boolean mouseClicked(Ui ui, double mx, double my, int button) {
-			return false;
+	/** Group global search matches by their full path. */
+	private static final class Section extends Controls.Header {
+		Section(Category category) {
+			super(category.tab().title + " / " + category.title);
 		}
 	}
 
 	// ---- geometry, shared by drawing and clicks ---------------------------------------------------------------
 
 	private int[] saveRect() {
-		return new int[] {px + pw - 88, py + 10, 52, 18};
+		return new int[] {px + pw - 85, py + 9, 48, 20};
 	}
 
 	private int[] closeRect() {
-		return new int[] {px + pw - 30, py + 10, 18, 18};
+		return new int[] {px + pw - 31, py + 9, 20, 20};
 	}
 
 	private int[] searchRect() {
-		int w = Math.min(170, Math.max(90, pw / 4));
-		return new int[] {saveRect()[0] - 8 - w, py + 10, w, 18};
+		int w = Math.min(164, Math.max(72, pw - rail - 216));
+		return new int[] {saveRect()[0] - 8 - w, py + 9, w, 20};
 	}
 
-	/** Tab pills {x, y, w, h}, laid out left to right and narrowed to fit. */
-	private int[][] tabRects() {
-		Tab[] tabs = Tab.values();
-		int[] natural = new int[tabs.length];
+	private int[] tabRect(Tab t) {
+		int step = Math.min(28, (ph - 48) / Tab.values().length);
+		return new int[] {px + 6, py + 41 + t.ordinal() * step, rail - 12, step - 2};
+	}
+
+	private int[] sectionRect(Category c) {
+		int x = contentX;
+		int available = pw - rail - 24;
 		int total = 0;
-		for (int i = 0; i < tabs.length; i++) {
-			natural[i] = this.font.width(tabs[i].title) + 16;
-			total += natural[i];
-		}
-		float squeeze = Math.min(1, (pw - 24f) / total);
-		int[][] out = new int[tabs.length][];
-		int x = px + 6;
-		for (int i = 0; i < tabs.length; i++) {
-			int w = Math.max(28, (int) (natural[i] * squeeze));
-			out[i] = new int[] {x, py + HEADER_H, w, TABS_H};
+		for (Category cat : tab.sections) total += font.width(cat.title) + 18;
+		float scale = Math.min(1, (float) available / total);
+		for (Category cat : tab.sections) {
+			int w = (int) ((font.width(cat.title) + 18) * scale);
+			if (cat == c) return new int[] {x, py + HEADER_H, w, TABS_H};
 			x += w;
 		}
-		return out;
+		throw new IllegalArgumentException("Section outside selected tab");
 	}
 
 	private int[] resetTabRect() {
-		return new int[] {contentX - 4, py + ph - FOOTER_H + 3, this.font.width("Reset tab") + 12, 16};
+		return new int[] {contentX - 3, py + ph - FOOTER_H + 4, font.width("Reset tab") + 12, 18};
 	}
 
 	private int[] resetAllRect() {
-		int[] tabReset = resetTabRect();
-		return new int[] {tabReset[0] + tabReset[2] + 2, tabReset[1], this.font.width("Reset all") + 12, 16};
+		int[] r = resetTabRect();
+		return new int[] {r[0] + r[2] + 3, r[1], font.width("Reset all") + 12, 18};
+	}
+
+	private int[] previewRect() {
+		if (expanded) {
+			int w = Math.min(pw - 20, 400);
+			return new int[] {px + (pw - w) / 2, py + 8, w, ph - 16};
+		}
+		if (!showPreview) return new int[] {px + pw - 70, py + ph - FOOTER_H + 4, 58, 18};
+		return new int[] {px + pw - previewW - 12, contentY, previewW, contentH};
 	}
 
 	private static boolean in(double mx, double my, int[] r) {
@@ -524,35 +547,28 @@ public class SettingsScreen extends Screen implements Ui {
 	}
 
 	private void layout() {
-		pw = Math.min(width - 20, 700);
-		ph = Math.min(height - 20, 400);
+		pw = Math.min(width - 20, 744);
+		ph = Math.min(height - 20, 430);
 		px = (width - pw) / 2;
 		py = (height - ph) / 2;
-		showPreview = pw >= 460;
-		contentX = px + 12;
-		contentY = py + HEADER_H + TABS_H + 8;
-		contentW = pw - 24 - 6 - (showPreview ? PREVIEW_W + 10 : 0);
-		contentH = ph - HEADER_H - TABS_H - 8 - FOOTER_H - 4;
+		compact = pw < 564;
+		rail = compact ? 38 : 108;
+		showPreview = pw - rail >= 452 && ph >= 286;
+		previewW = showPreview ? Math.clamp((pw - rail) / 3 + 9, 154, 216) : 0;
+		contentX = px + rail + 12;
+		contentY = py + HEADER_H + TABS_H + 10;
+		contentW = pw - rail - 30 - (showPreview ? previewW + 10 : 0);
+		contentH = ph - HEADER_H - TABS_H - 10 - FOOTER_H - 4;
 
 		visible.clear();
 		visible.addAll(buildContent());
-		int total = 0;
+		contentHeight = 0;
 		for (Controls.Control c : visible) {
 			c.x = contentX;
 			c.w = contentW;
-			total += c.height(this);
+			contentHeight += c.height(this);
 		}
-		contentHeight = total;
-		if (pendingSection != null) {
-			int top = 0;
-			for (Controls.Control c : visible) {
-				if (c instanceof Section s && s.category == pendingSection) break;
-				top += c.height(this);
-			}
-			scroll = top;
-			pendingSection = null;
-		}
-		scroll = Math.max(0, Math.min(scroll, Math.max(0, contentHeight - contentH)));
+		scroll = Math.clamp(scroll, 0, Math.max(0, contentHeight - contentH));
 		int top = contentY - (int) scroll;
 		for (Controls.Control c : visible) {
 			c.y = top;
@@ -560,20 +576,39 @@ public class SettingsScreen extends Screen implements Ui {
 		}
 	}
 
-	/** The section the preview shows: the hovered row's, else the one at the top of the list. */
+	private int thumbHeight() {
+		return Math.max(16, contentH * contentH / Math.max(1, contentHeight));
+	}
+
+	private int thumbY() {
+		return contentY + (int) (scroll * (contentH - thumbHeight()) / Math.max(1, contentHeight - contentH));
+	}
+
+	private void dragScroll(double y) {
+		double fraction = (y - contentY - gripOffset) / Math.max(1, contentH - thumbHeight());
+		scroll = Math.clamp(fraction, 0, 1) * Math.max(0, contentHeight - contentH);
+	}
+
 	private Category previewSection(int mx, int my) {
+		if (search.text().isBlank()) return section;
 		if (Controls.inside(mx, my, contentX, contentY, contentW, contentH)) {
 			for (Controls.Control c : visible) {
-				if (my >= c.y && my < c.y + c.height(this) && sectionOf.containsKey(c)) return sectionOf.get(c);
+				if (my >= c.y && my < c.y + c.height(this) && sectionOf.containsKey(c)) {
+					searchPreview = sectionOf.get(c);
+					return searchPreview;
+				}
 			}
 		}
-		Category shown = tab.sections.getFirst();
+		Category first = null;
 		for (Controls.Control c : visible) {
-			if (c.y > contentY + 8) break;
-			Category s = sectionOf.get(c);
-			if (s != null) shown = s;
+			if (c.y >= contentY + contentH) break;
+			if (c.y + c.height(this) <= contentY) continue;
+			Category candidate = sectionOf.get(c);
+			if (candidate == searchPreview) return searchPreview;
+			if (first == null) first = candidate;
 		}
-		return shown;
+		searchPreview = first == null ? section : first;
+		return searchPreview;
 	}
 
 	@Override
@@ -586,107 +621,56 @@ public class SettingsScreen extends Screen implements Ui {
 	@Override
 	public void extractRenderState(GuiGraphicsExtractor g, int mx, int my, float a) {
 		layout();
-		int pmx = popup != null && popup.modal() ? -1 : mx;
-		int pmy = popup != null && popup.modal() ? -1 : my;
-		Font font = this.font;
-		float intro = MainMenuScreen.easeOut((Util.getMillis() - openedAt) / 250f);
+		int pmx = expanded || popup != null ? -1 : mx;
+		int pmy = expanded || popup != null ? -1 : my;
 		boolean searching = !search.text().isBlank();
-
-		// panel: soft shadow, a faint wash of the theme colour at the top (the "sky"), one hairline under the tabs
-		for (int i = 4; i >= 1; i--) Draw.roundedRect(g, px - i, py - i + 3, pw + i * 2, ph + i * 2, RADIUS + i, 0x12000000);
-		int main = Draw.lerpColor(Draw.PANEL_SOLID, 0xFF000000, 0.22f);
-		Draw.roundedRect(g, px, py, pw, ph, RADIUS, main);
-		g.enableScissor(px, py, px + pw, py + HEADER_H + TABS_H);
-		Draw.roundedRect(g, px, py, pw, HEADER_H + TABS_H + RADIUS, RADIUS, Draw.lerpColor(main, Draw.ACCENT, 0.08f));
+		int main = Draw.lerpColor(Draw.PANEL_SOLID, 0xFF090B17, .50f);
+		int side = Draw.lerpColor(main, 0xFF060813, .48f);
+		for (int i = 3; i >= 1; i--) Draw.roundedRect(g, px - i, py - i + 2, pw + 2 * i, ph + 2 * i, RADIUS + i, 0x20000000);
+		if (cfg().theme.custom) {
+			var p = cfg().theme.palette();
+			int top = Draw.withOpacity(Draw.lerpColor(p.top | 0xFF000000, 0xFF080A14, .43f), p.opacity);
+			main = Draw.withOpacity(Draw.PANEL_SOLID, p.opacity);
+			g.enableScissor(px, py, px + pw, py + RADIUS);
+			Draw.roundedRect(g, px, py, pw, ph, RADIUS, top);
+			g.disableScissor();
+			g.fillGradient(px, py + RADIUS, px + pw, py + ph - RADIUS, top, main);
+			g.enableScissor(px, py + ph - RADIUS, px + pw, py + ph);
+			Draw.roundedRect(g, px, py, pw, ph, RADIUS, main);
+			g.disableScissor();
+		} else Draw.roundedRect(g, px, py, pw, ph, RADIUS, main);
+		g.enableScissor(px, py, px + rail, py + ph);
+		Draw.roundedRect(g, px, py, pw, ph, RADIUS, side);
 		g.disableScissor();
-		g.fillGradient(px + 1, py + HEADER_H + TABS_H - 30, px + pw - 1, py + HEADER_H + TABS_H, 0x00000000, 0x10000000);
-		int rule = py + HEADER_H + TABS_H;
-		g.fill(px + 1, rule, px + pw - 1, rule + 1, 0x14FFFFFF);
-		Draw.roundedOutline(g, px, py, pw, ph, RADIUS, 0x1AFFFFFF);
-
-		// header: logo and name, search, save, close
-		logo(g, px + 14, py + 11);
-		g.pose().pushMatrix();
-		g.pose().translate(px + 38, py + 12 + (1 - intro) * 3);
-		g.pose().scale(1.25f, 1.25f);
-		g.text(font, "Sky Visuals", 0, 0, 0xFFFFFFFF, true);
-		g.pose().popMatrix();
-		g.text(font, "v" + SkyVisualsClient.version(), px + 38 + (int) (font.width("Sky Visuals") * 1.25f) + 5, py + 15,
-			Draw.withOpacity(Draw.TEXT_DIM, 0.75f), false);
-
-		int[] sr = searchRect();
-		boolean searchFocused = focus == Fixed.SEARCH;
-		Draw.panel(g, sr[0], sr[1], sr[2], sr[3], 5, 0x40000000, searchFocused ? Draw.ACCENT_BRIGHT : 0x14FFFFFF);
-		String st = search.text();
-		if (st.isEmpty() && !searchFocused) {
-			g.text(font, "Search", sr[0] + 7, sr[1] + 5, Draw.TEXT_DIM, false);
-			String keys = "Ctrl F";
-			int kw = font.width(keys);
-			if (font.width("Search") + kw + 24 < sr[2]) g.text(font, keys, sr[0] + sr[2] - 7 - kw, sr[1] + 5, Draw.withOpacity(Draw.TEXT_DIM, 0.5f), false);
-		} else {
-			String shown = font.plainSubstrByWidth(st, sr[2] - 14);
-			g.text(font, shown, sr[0] + 7, sr[1] + 5, Draw.TEXT, false);
-			if (searchFocused && (int) (time() * 2) % 2 == 0) {
-				int cx = sr[0] + 7 + font.width(shown.substring(0, Math.min(shown.length(), search.cursor())));
-				g.fill(cx, sr[1] + 4, cx + 1, sr[1] + 14, Draw.TEXT);
-			}
-		}
-		if (dirty) {
-			String u = "Unsaved changes";
-			int ux = sr[0] - 10 - font.width(u);
-			if (ux > px + 38 + (int) (font.width("Sky Visuals") * 1.25f) + 50) g.text(font, u, ux, py + 17, 0xFFE8C547, false);
-		}
-		int[] save = saveRect();
-		Controls.button(g, font, save[0], save[1], save[2], save[3], "Save", in(pmx, pmy, save) || focus == Fixed.SAVE, dirty);
-		ring(g, focus == Fixed.SAVE, save[0], save[1], save[2], save[3]);
-		int[] close = closeRect();
-		boolean closeHover = in(pmx, pmy, close) || focus == Fixed.CLOSE;
-		if (closeHover) Draw.roundedRect(g, close[0], close[1], close[2], close[3], 5, 0x40E5534B);
-		g.text(font, "✕", close[0] + 6, close[1] + 5, closeHover ? 0xFFFFFFFF : Draw.TEXT_DIM, false);
-		ring(g, focus == Fixed.CLOSE, close[0], close[1], close[2], close[3]);
-
-		// tabs: plain words; the open one is white and an accent line slides under it, sitting on the hairline
-		int[][] tabs = tabRects();
-		for (Tab t : Tab.values()) {
-			int[] r = tabs[t.ordinal()];
-			boolean selected = t == tab && !searching;
-			boolean hover = in(pmx, pmy, r);
-			ring(g, focus == t, r[0], r[1] + 2, r[2], r[3] - 6);
-			String label = font.plainSubstrByWidth(t.title, r[2] - 8);
-			g.text(font, label, r[0] + (r[2] - font.width(label)) / 2, r[1] + 5,
-				selected ? 0xFFFFFFFF : hover || focus == t ? Draw.TEXT : Draw.lerpColor(Draw.TEXT, Draw.TEXT_DIM, 0.55f), selected);
-		}
-		int[] sel = tabs[tab.ordinal()];
-		if (underlineW < 0) { underlineX = sel[0]; underlineW = sel[2]; }
-		underlineX += (sel[0] - underlineX) * 0.3f;
-		underlineW += (sel[2] - underlineW) * 0.3f;
-		underlineAlpha += ((searching ? 0 : 1) - underlineAlpha) * 0.3f;
-		if (underlineAlpha > 0.02f) {
-			Draw.roundedRect(g, underlineX + 4, rule - 1, underlineW - 8, 2, 1, Draw.withOpacity(Draw.lerpColor(Draw.ACCENT_BRIGHT, 0xFFFFFFFF, 0.2f), underlineAlpha));
-		}
+		g.fill(px + rail, py + 1, px + rail + 1, py + ph - 1, 0x16FFFFFF);
+		drawRail(g, pmx, pmy, searching, side);
+		drawHeader(g, pmx, pmy, searching);
+		Draw.roundedOutline(g, px, py, pw, ph, RADIUS, 0x30FFFFFF);
 
 		// content: sections on rounded cards with thin dividers between rows, sliding in when the tab changes
-		float slide = MainMenuScreen.easeOut((Util.getMillis() - tabChangedAt) / 200f);
+		float slide = transition();
 		g.enableScissor(contentX - 2, contentY, contentX + contentW + 2, contentY + contentH);
 		g.pose().pushMatrix();
-		g.pose().translate(0, (1 - slide) * 8);
+		g.pose().translate(transitionDirection * (1 - slide) * 16, 0);
 		drawCards(g);
+		Controls.Control pointed = null;
 		for (Controls.Control c : visible) {
 			if (c.y + c.height(this) < contentY || c.y > contentY + contentH) continue;
-			c.render(this, g, Controls.inside(pmx, pmy, contentX, contentY, contentW, contentH) ? pmx : -1, pmy, focus == c);
+			boolean inside = Controls.inside(pmx, pmy, contentX, contentY, contentW, contentH);
+			if (inside && c.focusable() && pmx < c.controlX() && pmy >= c.y && pmy < c.y + c.height(this)) pointed = c;
+			c.render(this, g, inside ? pmx : -1, pmy, focus == c);
 		}
 		g.pose().popMatrix();
+		if (slide < 1) g.fill(contentX - 2, contentY, contentX + contentW + 2, contentY + contentH, Draw.withOpacity(main, 1 - slide));
 		if (scroll > 0) g.fillGradient(contentX - 2, contentY, contentX + contentW + 2, contentY + 10, main, main & 0x00FFFFFF);
 		if (scroll < contentHeight - contentH) g.fillGradient(contentX - 2, contentY + contentH - 12, contentX + contentW + 2, contentY + contentH, main & 0x00FFFFFF, main);
 		g.disableScissor();
 		if (contentHeight > contentH) {
-			float frac = contentH / (float) contentHeight;
-			float barH = Math.max(16, contentH * frac);
-			float barY = contentY + (float) (scroll / (contentHeight - contentH)) * (contentH - barH);
-			Draw.roundedRect(g, contentX + contentW + 3, barY, 3, barH, 1.5f, 0x40FFFFFF);
+			boolean hover = draggingScroll || Controls.inside(pmx, pmy, contentX + contentW, contentY, 9, contentH);
+			Draw.roundedRect(g, contentX + contentW + 4, thumbY(), 3, thumbHeight(), 1.5f,
+				hover ? Controls.headingColor() : 0x55FFFFFF);
 		}
-
-		// footer
+		g.fill(px + rail + 1, py + ph - FOOTER_H, px + pw - 1, py + ph - FOOTER_H + 1, 0x14FFFFFF);
 		if (!searching) {
 			int[] r = resetTabRect();
 			quietButton(g, r, "Reset tab", in(pmx, pmy, r) || focus == Fixed.RESET_TAB, false);
@@ -695,18 +679,157 @@ public class SettingsScreen extends Screen implements Ui {
 		int[] ra = resetAllRect();
 		quietButton(g, ra, "Reset all", in(pmx, pmy, ra) || focus == Fixed.RESET_ALL, true);
 		ring(g, focus == Fixed.RESET_ALL, ra[0], ra[1], ra[2], ra[3]);
-		String hint = "Right-click a setting to reset it";
-		int hintX = contentX + contentW - font.width(hint);
-		if (hintX > ra[0] + ra[2] + 10) g.text(font, hint, hintX, ra[1] + 4, Draw.withOpacity(Draw.TEXT_DIM, 0.55f), false);
-
+		int[] pr = previewRect();
+		boolean over = in(pmx, pmy, pr) || focus == Fixed.PREVIEW;
 		if (showPreview) {
-			int prx = px + pw - PREVIEW_W - 12;
-			Previews.render(previewSection(pmx, pmy), g, font, cfg(), prx, contentY, PREVIEW_W, py + ph - 10 - contentY, time());
+			String hint = dirty ? "Unsaved changes" : "Right-click to reset a setting";
+			g.text(font, hint, px + pw - font.width(hint) - 13, ra[1] + 5, dirty ? 0xFFFFCD86 : Draw.TEXT_DIM, false);
 		}
+		if (expanded) {
+			g.nextStratum();
+			g.fill(0, 0, width, height, 0xBB050711);
+		}
+		if (expanded || showPreview) {
+			Previews.render(expanded ? expandedSection : previewSection(pmx, pmy), g, font, cfg(),
+				pr[0], pr[1], pr[2], pr[3], time(), expanded, over);
+		} else {
+			Controls.button(g, font, pr[0], pr[1], pr[2], pr[3], "Preview", over, true);
+		}
+		ring(g, focus == Fixed.PREVIEW && !expanded, pr[0], pr[1], pr[2], pr[3]);
 
+		if (pointed != hovered) {
+			hovered = pointed;
+			hoverStart = Util.getMillis();
+		}
+		if (hovered != null && Util.getMillis() - hoverStart > 450) drawHelp(g, hovered);
 		if (popup != null) {
 			g.nextStratum();
 			popup.render(g, mx, my);
+		}
+	}
+
+	private void drawHelp(GuiGraphicsExtractor g, Controls.Control row) {
+		String help = row.help(font);
+		if (help.isBlank()) return;
+		int w = Math.min(214, Math.min(contentW, font.width(help) + 16));
+		Component text = Component.literal(help);
+		int h = font.split(text, w - 16).size() * font.lineHeight + 13;
+		int y = row.y + row.height(this) + 2;
+		if (y + h > height - 4) y = Math.max(4, row.y - h - 2);
+		g.nextStratum();
+		Draw.panel(g, contentX + 2, y, w, h, 5, 0xFF10111C, Controls.focusColor());
+		g.textWithWordWrap(font, text, contentX + 10, y + 7, w - 16, Draw.TEXT, false);
+	}
+
+	private void drawRail(GuiGraphicsExtractor g, int mx, int my, boolean searching, int side) {
+		logo(g, px + 11, py + 11);
+		if (!compact) {
+			g.text(font, "Sky Visuals", px + 34, py + 11, 0xFFFFFFFF, true);
+			g.text(font, "v" + SkyVisualsClient.version(), px + 34, py + 22, Draw.TEXT_DIM, false);
+		}
+		int[] last = tabRect(Tab.SYSTEM);
+		int artH = Math.min(87, py + ph - last[1] - last[3] - 6);
+		if (!compact && artH >= 36) {
+			int top = py + ph - artH - 1;
+			ThemeLandscape.draw(g, ThemePalette.byName(cfg().theme.name), px + 1, top, rail - 1, artH);
+			g.fillGradient(px + 1, top, px + rail, top + artH / 2, side, side & 0xFFFFFF);
+			g.fillGradient(px + 1, top + artH / 2, px + rail, py + ph, 0, side);
+		}
+		for (Tab t : Tab.values()) {
+			int[] r = tabRect(t);
+			boolean selected = t == tab && !searching;
+			boolean hover = in(mx, my, r);
+			int cy = r[1] + r[3] / 2;
+			if (selected || hover) Draw.roundedRect(g, r[0], r[1], r[2], r[3], 5,
+				selected ? Draw.withOpacity(Draw.ACCENT_BRIGHT, .26f) : 0x10FFFFFF);
+			if (selected) {
+				int[] old = tabRect(previousTab);
+				float marker = cy + (old[1] - r[1]) * (1 - transition());
+				Draw.roundedRect(g, r[0], marker - 6, 2, 12, 1, Controls.headingColor());
+			}
+			String item = switch (t) {
+				case INTERFACE -> "amethyst_shard";
+				case HUD_CHAT -> "name_tag";
+				case COMBAT -> "diamond_sword";
+				case WORLD -> "ender_pearl";
+				case SKYBLOCK -> "emerald";
+				case COSMETICS -> "golden_helmet";
+				case SYSTEM -> "redstone";
+			};
+			Previews.icon(g, item, r[0] + 6, cy - 7, 14, 0xFFFFFFFF);
+			if (!compact) g.text(font, t.title, r[0] + 25, cy - 4, selected || hover ? 0xFFFFFFFF : 0xFFBCC0D2, false);
+			else if (hover) g.setTooltipForNextFrame(font, Component.literal(t.title), mx, my);
+			ring(g, focus == t, r[0], r[1], r[2], r[3]);
+		}
+	}
+
+	private void drawHeader(GuiGraphicsExtractor g, int mx, int my, boolean searching) {
+		int[] sr = searchRect();
+		String title = searching ? "Search" : tab.title;
+		int titleRoom = sr[0] - contentX - 6;
+		float scale = Math.min(1.5f, (float) titleRoom / font.width(title));
+		g.pose().pushMatrix();
+		g.pose().translate(contentX, py + 19 - scale * 4);
+		g.pose().scale(scale, scale);
+		g.text(font, title, 0, 0, 0xFFFFFFFF, false);
+		g.pose().popMatrix();
+
+		boolean active = focus == Fixed.SEARCH;
+		Draw.panel(g, sr[0], sr[1], sr[2], sr[3], 5, 0x52000000, active ? Controls.headingColor() : 0x26FFFFFF);
+		int sx = sr[0] + 9, sy = sr[1] + 9;
+		Draw.roundedOutline(g, sx - 3, sy - 3, 7, 7, 3.5f, Draw.TEXT_DIM);
+		g.fill(sx + 3, sy + 3, sx + 5, sy + 5, Draw.TEXT_DIM);
+		g.fill(sx + 5, sy + 5, sx + 6, sy + 6, Draw.TEXT_DIM);
+		String query = search.text();
+		if (query.isEmpty() && !active) {
+			g.text(font, sr[2] >= 136 ? "Search settings" : "Search", sx + 10, sy - 3, Draw.TEXT_DIM, false);
+			if (sr[2] >= 136) {
+				Draw.roundedRect(g, sr[0] + sr[2] - 40, sy - 5, 35, 12, 3, 0x16FFFFFF);
+				g.text(font, "Ctrl F", sr[0] + sr[2] - 36, sy - 3, Draw.TEXT_DIM, false);
+			}
+		} else {
+			int room = sr[2] - 39;
+			int start = 0;
+			while (start < search.cursor() && font.width(query.substring(start, search.cursor())) > room) start++;
+			String shown = font.plainSubstrByWidth(query.substring(start), room);
+			g.text(font, shown, sx + 10, sy - 3, Draw.TEXT, false);
+			if (active && (int) (time() * 2) % 2 == 0) {
+				int cx = sx + 10 + font.width(query.substring(start, search.cursor()));
+				g.fill(cx, sy - 4, cx + 1, sy + 6, Draw.TEXT);
+			}
+			if (!query.isEmpty()) g.text(font, "✕", sr[0] + sr[2] - 13, sy - 3, Draw.TEXT_DIM, false);
+		}
+		int[] save = saveRect();
+		boolean saved = !dirty && Util.getMillis() - savedAt < 1400;
+		Draw.panel(g, save[0], save[1], save[2], save[3], 5,
+			in(mx, my, save) ? 0xFFFFFFFF : Controls.headingColor(), 0x33FFFFFF);
+		String action = saved ? "Saved" : "Save";
+		int tx = save[0] + (save[2] - font.width(action)) / 2;
+		g.text(font, action, tx, py + 15, 0xFF171422, false);
+		if (dirty) Draw.circle(g, tx - 5, py + 19, 2, 0xFF49264C);
+		ring(g, focus == Fixed.SAVE, save[0], save[1], save[2], save[3]);
+		int[] close = closeRect();
+		boolean hover = in(mx, my, close);
+		if (hover) Draw.roundedRect(g, close[0], close[1], 20, 20, 5, 0x40E5534B);
+		g.text(font, "✕", close[0] + 7, py + 15, hover ? 0xFFFFFFFF : Draw.TEXT_DIM, false);
+		ring(g, focus == Fixed.CLOSE, close[0], close[1], 20, 20);
+
+		int rule = py + HEADER_H + TABS_H;
+		g.fill(px + rail + 1, rule, px + pw - 1, rule + 1, 0x18FFFFFF);
+		if (!searching && tab.sections.size() == 1) {
+			g.text(font, font.plainSubstrByWidth(section.description, pw - rail - 24), contentX, rule - 15, Draw.TEXT_DIM, false);
+		} else if (searching) {
+			long count = visible.stream().filter(c -> c.setting != null).count();
+			g.text(font, count + (count == 1 ? " match" : " matches") + " across all tabs", contentX, rule - 15, Draw.TEXT_DIM, false);
+		} else {
+			for (Category c : tab.sections) {
+				int[] r = sectionRect(c);
+				boolean selected = c == section;
+				String name = font.plainSubstrByWidth(c.title, r[2] - 4);
+				g.text(font, name, r[0] + (r[2] - font.width(name)) / 2, r[1] + 6,
+					selected ? Controls.headingColor() : in(mx, my, r) ? Draw.TEXT : Draw.TEXT_DIM, false);
+				if (selected) Draw.roundedRect(g, r[0] + 3, rule - 1, r[2] - 6, 2, 1, Controls.headingColor());
+			}
 		}
 	}
 
@@ -715,15 +838,15 @@ public class SettingsScreen extends Screen implements Ui {
 		int start = -1;
 		for (int i = 0; i <= visible.size(); i++) {
 			Controls.Control c = i < visible.size() ? visible.get(i) : null;
-			boolean row = c != null && !(c instanceof Controls.Header) && !(c instanceof Controls.Note) && !(c instanceof Section);
+			boolean row = c != null && !(c instanceof Controls.Header) && !(c instanceof Controls.Note) && !(c instanceof Controls.Themes);
 			if (row && start < 0) start = i;
 			if (!row && start >= 0) {
 				Controls.Control first = visible.get(start);
 				Controls.Control last = visible.get(i - 1);
 				int top = first.y;
 				int bottom = last.y + last.height(this);
-				Draw.roundedRect(g, contentX, top, contentW, bottom - top, 6, 0x0BFFFFFF);
-				Draw.roundedOutline(g, contentX, top, contentW, bottom - top, 6, 0x10FFFFFF);
+				Draw.roundedRect(g, contentX, top, contentW, bottom - top, 6, 0x0EFFFFFF);
+				Draw.roundedOutline(g, contentX, top, contentW, bottom - top, 6, 0x1CFFFFFF);
 				for (int k = start + 1; k < i; k++) {
 					int ly = visible.get(k).y;
 					g.fill(contentX + 10, ly, contentX + contentW - 10, ly + 1, 0x0DFFFFFF);
@@ -741,7 +864,7 @@ public class SettingsScreen extends Screen implements Ui {
 	private void quietButton(GuiGraphicsExtractor g, int[] r, String text, boolean hover, boolean destructive) {
 		if (hover) Draw.roundedRect(g, r[0], r[1], r[2], r[3], 4, destructive ? 0x26E5534B : 0x12FFFFFF);
 		int color = hover ? (destructive ? 0xFFFF8A80 : 0xFFFFFFFF) : Draw.TEXT_DIM;
-		g.text(this.font, text, r[0] + (r[2] - this.font.width(text)) / 2, r[1] + 4, color, false);
+		g.text(this.font, text, r[0] + (r[2] - this.font.width(text)) / 2, r[1] + 5, color, false);
 	}
 
 	/** A 16 px pixel-art sky: the theme's colours as a gradient, a sun and a cloud. Corners are cut like a Minecraft icon. */
@@ -761,22 +884,13 @@ public class SettingsScreen extends Screen implements Ui {
 
 	// ---- focus ----------------------------------------------------------------------------------------------
 
-	/** Search, the tabs, then the rows from the top of the visible list down (wrapping), then footer and header buttons. */
+	/** Search, the tabs, then the section rows and preview, then footer and header buttons. */
 	private List<Object> focusOrder() {
 		List<Object> order = new ArrayList<>();
 		order.add(Fixed.SEARCH);
 		order.addAll(List.of(Tab.values()));
-		List<Controls.Control> rows = new ArrayList<>();
-		for (Controls.Control c : visible) if (c.focusable()) rows.add(c);
-		int first = 0;
-		if (openedSection != null && search.text().isBlank()) {
-			while (first < rows.size() && sectionOf.get(rows.get(first)) != openedSection) first++;
-		} else {
-			while (first < rows.size() && rows.get(first).y < contentY) first++;
-		}
-		if (first == rows.size()) first = 0;
-		order.addAll(rows.subList(first, rows.size()));
-		order.addAll(rows.subList(0, first));
+		for (Controls.Control c : visible) if (c.focusable()) order.add(c);
+		order.add(Fixed.PREVIEW);
 		if (search.text().isBlank()) order.add(Fixed.RESET_TAB);
 		order.add(Fixed.RESET_ALL);
 		order.add(Fixed.SAVE);
@@ -789,9 +903,10 @@ public class SettingsScreen extends Screen implements Ui {
 		blurFocus();
 		focus = next;
 		if (next instanceof Controls.Control c) {
+			if (sectionOf.containsKey(c)) searchPreview = sectionOf.get(c);
 			// keep it visible
-			if (c.y < contentY) scroll -= contentY - c.y;
-			else if (c.y + c.height(this) > contentY + contentH) scroll += c.y + c.height(this) - (contentY + contentH);
+			if (c.y < contentY + 8) scroll -= contentY + 8 - c.y;
+			else if (c.y + c.height(this) > contentY + contentH - 8) scroll += c.y + c.height(this) - (contentY + contentH - 8);
 		}
 	}
 
@@ -807,18 +922,37 @@ public class SettingsScreen extends Screen implements Ui {
 	}
 
 	private void selectTab(Tab t) {
-		blurFocus();
-		if (t != tab || !search.text().isBlank()) tabChangedAt = Util.getMillis();
-		openedSection = null;
-		tab = t;
+		selectSection(t.sections.getFirst());
+	}
+
+	private float transition() {
+		float duration = cfg().animations.menuSeconds;
+		return duration <= 0 ? 1 : dev.skyvisuals.anim.Easing.outCubic((Util.getMillis() - tabChangedAt) / (duration * 1000));
+	}
+
+	private void selectSection(Category next) {
+		previousTab = tab;
+		transitionDirection = next.ordinal() < section.ordinal() ? -1 : 1;
+		setFocus(next.tab());
+		tabChangedAt = Util.getMillis();
+		section = next;
+		tab = next.tab();
 		search.set("");
 		scroll = 0;
 		closePopup();
+		layout();
+	}
+
+	private void expandPreview() {
+		expandedSection = previewSection(-1, -1);
+		setFocus(Fixed.PREVIEW);
+		expanded = true;
 	}
 
 	private void activateFixed(Fixed f) {
 		switch (f) {
 			case SEARCH -> { }
+			case PREVIEW -> expandPreview();
 			case SAVE -> save();
 			case CLOSE -> requestClose();
 			case RESET_TAB -> {
@@ -848,6 +982,7 @@ public class SettingsScreen extends Screen implements Ui {
 		double mx = event.x();
 		double my = event.y();
 		int button = event.button();
+		if (expanded) { expanded = false; return true; }
 		if (popup != null) {
 			if (popup.mouseClicked(mx, my, button)) return true;
 			if (popup.modal()) return true;
@@ -857,20 +992,32 @@ public class SettingsScreen extends Screen implements Ui {
 		// header
 		if (in(mx, my, saveRect())) { setFocus(Fixed.SAVE); save(); return true; }
 		if (in(mx, my, closeRect())) { requestClose(); return true; }
-		if (in(mx, my, searchRect())) { setFocus(Fixed.SEARCH); return true; }
-		int[][] tabs = tabRects();
+		int[] sr = searchRect();
+		if (in(mx, my, sr)) {
+			setFocus(Fixed.SEARCH);
+			if (mx >= sr[0] + sr[2] - 17 && !search.text().isEmpty()) { search.set(""); scroll = 0; }
+			return true;
+		}
 		for (Tab t : Tab.values()) {
-			if (in(mx, my, tabs[t.ordinal()])) {
-				selectTab(t);
-				setFocus(t);
-				return true;
+			if (in(mx, my, tabRect(t))) { selectTab(t); return true; }
+		}
+		if (search.text().isBlank() && tab.sections.size() > 1) {
+			for (Category c : tab.sections) {
+				if (in(mx, my, sectionRect(c))) { selectSection(c); return true; }
 			}
+		}
+		if (in(mx, my, previewRect())) { expandPreview(); return true; }
+		if (contentHeight > contentH && Controls.inside(mx, my, contentX + contentW, contentY, 9, contentH)) {
+			draggingScroll = true;
+			gripOffset = my >= thumbY() && my < thumbY() + thumbHeight() ? my - thumbY() : thumbHeight() / 2.0;
+			dragScroll(my);
+			return true;
 		}
 		// content
 		if (Controls.inside(mx, my, contentX, contentY, contentW, contentH)) {
 			for (Controls.Control c : visible) {
 				if (my >= c.y && my < c.y + c.height(this)) {
-					if (c.focusable()) setFocus(c);
+					if (c.focusable() && focus != c) { blurFocus(); focus = c; }
 					c.mouseClicked(this, mx, my, button);
 					return true;
 				}
@@ -897,6 +1044,7 @@ public class SettingsScreen extends Screen implements Ui {
 
 	@Override
 	public boolean mouseDragged(MouseButtonEvent event, double dx, double dy) {
+		if (draggingScroll) { dragScroll(event.y()); return true; }
 		if (popup != null) return popup.mouseDragged(event.x(), event.y());
 		if (focus instanceof Controls.Control c) return c.mouseDragged(this, event.x(), event.y());
 		return false;
@@ -904,6 +1052,7 @@ public class SettingsScreen extends Screen implements Ui {
 
 	@Override
 	public boolean mouseReleased(MouseButtonEvent event) {
+		draggingScroll = false;
 		if (popup != null) popup.mouseReleased();
 		if (focus instanceof Controls.Control c) c.mouseReleased(this);
 		return true;
@@ -911,15 +1060,20 @@ public class SettingsScreen extends Screen implements Ui {
 
 	@Override
 	public boolean mouseScrolled(double mx, double my, double scrollX, double scrollY) {
-		if (popup != null) return true;
+		if (expanded) return true;
+		if (popup != null) { popup.scroll(scrollY); return true; }
 		if (Controls.inside(mx, my, contentX, contentY, contentW + 8, contentH)) {
-			scroll = Math.max(0, Math.min(Math.max(0, contentHeight - contentH), scroll - scrollY * 18));
+			scroll = Math.max(0, Math.min(Math.max(0, contentHeight - contentH), scroll - scrollY * Controls.ROW));
 		}
 		return true;
 	}
 
 	@Override
 	public boolean keyPressed(KeyEvent e) {
+		if (expanded) {
+			if (e.isEscape() || Controls.isActivate(e)) expanded = false;
+			return true;
+		}
 		if (popup != null) {
 			if (!popup.keyPressed(e) && e.key() == GLFW.GLFW_KEY_ESCAPE) closePopup();
 			return true;
@@ -933,6 +1087,11 @@ public class SettingsScreen extends Screen implements Ui {
 		}
 		if (e.key() == GLFW.GLFW_KEY_F && e.hasControlDown()) {
 			setFocus(Fixed.SEARCH);
+			return true;
+		}
+		if (e.hasControlDown() && e.key() == GLFW.GLFW_KEY_TAB) {
+			int i = tab.sections.indexOf(section);
+			selectSection(tab.sections.get(Math.floorMod(i + (e.hasShiftDown() ? -1 : 1), tab.sections.size())));
 			return true;
 		}
 		if (e.key() == GLFW.GLFW_KEY_TAB) {
@@ -954,7 +1113,10 @@ public class SettingsScreen extends Screen implements Ui {
 				case GLFW.GLFW_KEY_DELETE -> { search.delete(); scroll = 0; }
 				case GLFW.GLFW_KEY_LEFT -> search.left();
 				case GLFW.GLFW_KEY_RIGHT -> search.right();
-				case GLFW.GLFW_KEY_ENTER, GLFW.GLFW_KEY_KP_ENTER, GLFW.GLFW_KEY_DOWN -> moveFocus(true);
+				case GLFW.GLFW_KEY_ENTER, GLFW.GLFW_KEY_KP_ENTER, GLFW.GLFW_KEY_DOWN -> {
+					layout();
+					for (Controls.Control row : visible) if (row.focusable()) { setFocus(row); break; }
+				}
 				default -> { return false; }
 			}
 			return true;
@@ -962,8 +1124,8 @@ public class SettingsScreen extends Screen implements Ui {
 		if (focus instanceof Tab t) {
 			int n = Tab.values().length;
 			switch (e.key()) {
-				case GLFW.GLFW_KEY_LEFT -> { Tab x = Tab.values()[Math.floorMod(t.ordinal() - 1, n)]; selectTab(x); setFocus(x); }
-				case GLFW.GLFW_KEY_RIGHT -> { Tab x = Tab.values()[Math.floorMod(t.ordinal() + 1, n)]; selectTab(x); setFocus(x); }
+				case GLFW.GLFW_KEY_LEFT, GLFW.GLFW_KEY_UP -> { Tab x = Tab.values()[Math.floorMod(t.ordinal() - 1, n)]; selectTab(x); setFocus(x); }
+				case GLFW.GLFW_KEY_RIGHT, GLFW.GLFW_KEY_DOWN -> { Tab x = Tab.values()[Math.floorMod(t.ordinal() + 1, n)]; selectTab(x); setFocus(x); }
 				case GLFW.GLFW_KEY_ENTER, GLFW.GLFW_KEY_KP_ENTER, GLFW.GLFW_KEY_SPACE -> selectTab(t);
 				default -> { return false; }
 			}
@@ -985,6 +1147,7 @@ public class SettingsScreen extends Screen implements Ui {
 
 	@Override
 	public boolean charTyped(CharacterEvent e) {
+		if (expanded) return true;
 		if (popup != null) return popup.charTyped(e);
 		if (focus instanceof Controls.Control c && c.charTyped(this, e)) return true;
 		if (focus == Fixed.SEARCH) {

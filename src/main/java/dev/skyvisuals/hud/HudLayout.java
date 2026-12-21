@@ -26,7 +26,9 @@ public enum HudLayout {
 	CASEOH("CaseOh"),
 	NOW_PLAYING("Now playing"),
 	PERF_GRAPH("FPS and ping graph"),
-	DUNGEON_SCORE("Dungeon score"),
+	PARTY("Party dashboard"),
+		SESSION("Session profit"),
+		DUNGEON_SCORE("Dungeon score"),
 	TERMINALS("Terminals"),
 	DRAGONS("Dragons"),
 	NOTIFICATIONS("Notifications"),
@@ -72,9 +74,11 @@ public enum HudLayout {
 				yield new int[] {4, 4, s[0], s[1]};
 			}
 			case PERF_GRAPH -> new int[] {w - PerfGraph.WIDTH - 2, 56, PerfGraph.WIDTH, PerfGraph.HEIGHT};
-			case DUNGEON_SCORE -> new int[] {2, 44, DungeonHud.SCORE_W, DungeonHud.SCORE_H};
-			case TERMINALS -> new int[] {2, 112, DungeonHud.TERMINALS_W, DungeonHud.TERMINALS_H};
-			case DRAGONS -> new int[] {w / 2 + 96, 24, DungeonHud.DRAGONS_W, DungeonHud.DRAGONS_H};
+			case PARTY -> dungeonBox(4, 4, DungeonHud.PARTY_W, DungeonHud.PARTY_H);
+			case SESSION -> new int[] {w - DungeonHud.SESSION_W - 4, h - DungeonHud.SESSION_H - 8, DungeonHud.SESSION_W, DungeonHud.SESSION_H};
+			case DUNGEON_SCORE -> dungeonBox(4, 4 + partyHeight(), DungeonHud.SCORE_W, DungeonHud.SCORE_H);
+			case TERMINALS -> dungeonBox(4, 4 + partyHeight() + scaled(DungeonHud.SCORE_H + 4), DungeonHud.TERMINALS_W, DungeonHud.TERMINALS_H);
+			case DRAGONS -> dungeonBox(Math.min(cx + 96, w - scaled(DungeonHud.DRAGONS_W) - 4), 24, DungeonHud.DRAGONS_W, DungeonHud.DRAGONS_H);
 			case NOTIFICATIONS -> new int[] {w - Notifications.WIDTH - 4, h / 2 - 80, Notifications.WIDTH, Notifications.SHOWN * (Notifications.ROW + 2)};
 			case PET -> new int[] {2, h - 60, PetHud.WIDTH, PetHud.HEIGHT};
 			case CASEOH -> {
@@ -82,6 +86,16 @@ public enum HudLayout {
 				yield new int[] {w - s[0] - 4, h - s[1] - 24, s[0], s[1]};
 			}
 		};
+	}
+
+	private static int scaled(int n) { return Math.round(n * SkyVisualsClient.cfg().dungeons.hudScale); }
+
+	private static int partyHeight() {
+		return SkyVisualsClient.cfg().dungeons.partyDashboard ? scaled(DungeonHud.PARTY_H + 4) : 0;
+	}
+
+	private static int[] dungeonBox(int x, int y, int w, int h) {
+		return new int[] {x, y, scaled(w), scaled(h)};
 	}
 
 	public static HudLayout sprite(int index) {
@@ -93,6 +107,8 @@ public enum HudLayout {
 		if (ordinal() >= SPRITE_1.ordinal()) return HudSprites.active(ordinal() - SPRITE_1.ordinal());
 		if (this == NOW_PLAYING) return SkyVisualsClient.cfg().nowPlaying.enabled;
 		if (this == PERF_GRAPH) return SkyVisualsClient.cfg().visuals.perfGraph;
+		if (this == PARTY) return SkyVisualsClient.cfg().dungeons.partyDashboard;
+		if (this == SESSION) return SkyVisualsClient.cfg().skyblock.sessionTracker;
 		if (this == DUNGEON_SCORE) return SkyVisualsClient.cfg().dungeons.scoreTracker;
 		if (this == TERMINALS) return SkyVisualsClient.cfg().dungeons.terminalTracker;
 		if (this == DRAGONS) return SkyVisualsClient.cfg().dungeons.dragonHud;
@@ -130,12 +146,22 @@ public enum HudLayout {
 	public void drawShifted(GuiGraphicsExtractor g, Runnable draw) {
 		int x = offsetX();
 		int y = offsetY();
-		if (x == 0 && y == 0) {
+		float scale = switch (this) {
+			case PARTY, DUNGEON_SCORE, TERMINALS, DRAGONS -> SkyVisualsClient.cfg().dungeons.hudScale;
+			default -> 1;
+		};
+		if (x == 0 && y == 0 && scale == 1) {
 			draw.run();
 			return;
 		}
 		g.pose().pushMatrix();
 		g.pose().translate(x, y);
+		if (scale != 1) {
+			int[] b = base(g.guiWidth(), g.guiHeight());
+			g.pose().translate(b[0], b[1]);
+			g.pose().scale(scale, scale);
+			g.pose().translate(-b[0], -b[1]);
+		}
 		draw.run();
 		g.pose().popMatrix();
 	}

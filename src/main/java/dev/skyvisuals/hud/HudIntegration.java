@@ -70,6 +70,8 @@ public final class HudIntegration {
 		HudElementRegistry.addLast(SkyVisualsClient.id("caseoh"), (g, d) -> HudLayout.CASEOH.drawShifted(g, () -> CaseohOverlay.render(g)));
 		HudElementRegistry.addLast(SkyVisualsClient.id("now_playing"), (g, d) -> HudLayout.NOW_PLAYING.drawShifted(g, () -> NowPlayingWidget.render(g)));
 		HudElementRegistry.addLast(SkyVisualsClient.id("perf_graph"), (g, d) -> HudLayout.PERF_GRAPH.drawShifted(g, () -> PerfGraph.render(g)));
+		HudElementRegistry.addLast(SkyVisualsClient.id("party_dashboard"), (g, d) -> HudLayout.PARTY.drawShifted(g, () -> DungeonHud.party(g)));
+		HudElementRegistry.addLast(SkyVisualsClient.id("session_stats"), (g, d) -> HudLayout.SESSION.drawShifted(g, () -> DungeonHud.session(g)));
 		HudElementRegistry.addLast(SkyVisualsClient.id("dungeon_score"), (g, d) -> HudLayout.DUNGEON_SCORE.drawShifted(g, () -> DungeonHud.score(g)));
 		HudElementRegistry.addLast(SkyVisualsClient.id("terminals"), (g, d) -> HudLayout.TERMINALS.drawShifted(g, () -> DungeonHud.terminals(g)));
 		HudElementRegistry.addLast(SkyVisualsClient.id("dragons"), (g, d) -> HudLayout.DRAGONS.drawShifted(g, () -> DungeonHud.dragons(g)));

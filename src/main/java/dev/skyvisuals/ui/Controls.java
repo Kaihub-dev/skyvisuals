@@ -2,6 +2,7 @@ package dev.skyvisuals.ui;
 
 import dev.skyvisuals.config.HexColorAdapter;
 import dev.skyvisuals.render.Draw;
+import dev.skyvisuals.config.ThemePalette;
 import dev.skyvisuals.settings.Setting;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
@@ -17,7 +18,7 @@ import java.util.function.Supplier;
 
 /** The settings screen's controls. Each row is drawn label-left, control-right inside the content column. */
 final class Controls {
-	static final int ROW = 22;
+	static final int ROW = 24;
 	static final int CONTROL_W = 120;
 
 	private Controls() {}
@@ -85,14 +86,21 @@ final class Controls {
 			if (hover || focused) Draw.roundedRect(g, x + 2, y + 2, w - 4, ROW - 4, 4, focused ? 0x16FFFFFF : 0x0AFFFFFF);
 			if (focused) Draw.roundedOutline(g, x + 2, y + 2, w - 4, ROW - 4, 4, Draw.withOpacity(focusColor(), 0.6f));
 			Font font = ui.font();
-			g.text(font, label(), x + 10, y + (ROW - 8) / 2, Draw.TEXT, false);
+			String label = label();
+			int room = controlX() - x - 16;
+			boolean clipped = font.width(label) > room;
+			String shown = clipped ? font.plainSubstrByWidth(label, room - font.width("...")) + "..." : label;
+			g.text(font, shown, x + 10, y + (ROW - 8) / 2, Draw.TEXT, false);
 			if (setting != null && !setting.isDefault(ui.cfg())) {
 				Draw.circle(g, x + 5, y + ROW / 2f, 1.5f, Draw.ACCENT_BRIGHT);
 			}
-			if (hover && setting != null && !setting.description.isEmpty() && mx < controlX()) {
-				g.setTooltipForNextFrame(font, Component.literal(setting.description + " (right-click to reset)"), mx, my);
-			}
 			renderControl(ui, g, mx, my, focused);
+		}
+
+		String help(Font font) {
+			String desc = setting == null ? "" : setting.description;
+			if (font.width(label()) <= controlX() - x - 16) return desc;
+			return label() + (desc.isEmpty() ? "" : "\n" + desc);
 		}
 
 		abstract void renderControl(Ui ui, GuiGraphicsExtractor g, int mx, int my, boolean focused);
@@ -133,7 +141,7 @@ final class Controls {
 
 	// ---- section header (not focusable) -----------------------------------------------------------------------
 
-	static final class Header extends Control {
+	static class Header extends Control {
 		private final String title;
 
 		Header(String title) {
@@ -281,8 +289,8 @@ final class Controls {
 			if (Math.abs(target - knob) < 0.01f) knob = target;
 			int sx = controlX();
 			int sy = y + (ROW - 12) / 2;
-			Draw.panel(g, sx, sy, 22, 12, 6, Draw.lerpColor(0xFF34353D, Draw.ACCENT_BRIGHT, knob), 0x33FFFFFF);
-			Draw.circle(g, sx + 6 + knob * 10, sy + 6, 4.5f, 0xFFF2F2F5);
+			Draw.panel(g, sx, sy, 22, 12, 6, Draw.lerpColor(0xFF363949, Controls.headingColor(), knob), 0x33FFFFFF);
+			Draw.circle(g, sx + 6 + knob * 10, sy + 6, 4f, Draw.lerpColor(0xFFD8D9E5, 0xFF201D31, knob));
 		}
 
 		@Override
@@ -339,7 +347,7 @@ final class Controls {
 			int tw = trackW();
 			int cy = y + ROW / 2;
 			Draw.roundedRect(g, tx, cy - 2, tw, 4, 2, 0xFF34353D);
-			Draw.roundedRect(g, tx, cy - 2, Math.max(4, tw * f), 4, 2, Draw.ACCENT_BRIGHT);
+			Draw.roundedRect(g, tx, cy - 2, Math.max(4, tw * f), 4, 2, headingColor());
 			boolean hoverKnob = inside(mx, my, tx - 4, cy - 6, tw + 8, 12);
 			Draw.circle(g, tx + tw * f, cy, hoverKnob || dragging ? 5f : 4.5f, 0xFFF2F2F5);
 
@@ -349,7 +357,7 @@ final class Controls {
 			if (typing != null) {
 				Draw.panel(g, vx, y + 4, vw, ROW - 8, 4, 0xFF15161A, Draw.ACCENT_BRIGHT);
 				String t = typing.text();
-				g.text(font, t, vx + 3, y + 7, Draw.TEXT, false);
+				g.text(font, t, vx + 3, y + 8, Draw.TEXT, false);
 				if ((int) (ui.time() * 2) % 2 == 0) {
 					int cx = vx + 3 + font.width(t.substring(0, typing.cursor()));
 					g.fill(cx, y + 6, cx + 1, y + 16, Draw.TEXT);
@@ -357,8 +365,8 @@ final class Controls {
 			} else {
 				String v = num.format(num.get(ui.cfg()));
 				boolean hover = inside(mx, my, vx, y + 4, vw, ROW - 8);
-				if (hover) Draw.roundedRect(g, vx, y + 4, vw, ROW - 8, 4, 0x22FFFFFF);
-				g.text(font, v, vx + vw - font.width(v) - 2, y + 7, Draw.TEXT_DIM, false);
+				Draw.roundedRect(g, vx, y + 4, vw, ROW - 8, 4, hover ? 0x25FFFFFF : 0x44000000);
+				g.text(font, v, vx + (vw - font.width(v)) / 2, y + 8, Draw.TEXT, false);
 			}
 		}
 
@@ -453,6 +461,74 @@ final class Controls {
 
 	// ---- dropdown -------------------------------------------------------------------------------------------
 
+	/** The same choice binding as a dropdown, with the three palettes visible side by side. */
+	static final class Themes extends Control {
+		private final Setting.Choice choice;
+		private static final ThemePalette[] PALETTES = ThemePalette.values();
+
+		Themes(Setting.Choice choice) {
+			super(choice);
+			this.choice = choice;
+		}
+
+		@Override
+		int height(Ui ui) {
+			return Math.clamp(w / 5 + 21, 64, 92);
+		}
+
+		@Override
+		void render(Ui ui, GuiGraphicsExtractor g, int mx, int my, boolean focused) {
+			int h = height(ui) - 4;
+			for (ThemePalette t : PALETTES) {
+				int left = x + t.ordinal() * (w + 6) / PALETTES.length;
+				int width = (w + 6) / PALETTES.length - 6;
+				boolean chosen = choice.get(ui.cfg()).equals(t.name());
+				boolean hover = inside(mx, my, left, y, width, h);
+				int border = chosen ? headingColor() : hover ? 0xFFAAAAAF : 0x30FFFFFF;
+				Draw.panel(g, left, y, width, h, 5, chosen ? Draw.ACCENT : 0xFF252633, border);
+				ThemeLandscape.draw(g, t, left + 3, y + 3, width - 6, h - 22);
+				g.text(ui.font(), choice.display(t.name()), left + 7, y + h - 13, Draw.TEXT, false);
+				if (chosen) {
+					Draw.circle(g, left + width - 11, y + h - 9, 4, headingColor());
+					Draw.circle(g, left + width - 11, y + h - 9, 2, Draw.ACCENT);
+					if (focused) Draw.roundedOutline(g, left - 1, y - 1, width + 2, h + 2, 6, 0xFFFFFFFF);
+				}
+			}
+		}
+
+		@Override
+		void renderControl(Ui ui, GuiGraphicsExtractor g, int mx, int my, boolean focused) {}
+
+		@Override
+		boolean mouseClicked(Ui ui, double mx, double my, int button) {
+			if (button == 1) {
+				choice.reset(ui.cfg());
+				ui.changed(choice);
+				return true;
+			}
+			for (ThemePalette t : PALETTES) {
+				int left = x + t.ordinal() * (w + 6) / PALETTES.length;
+				if (button == 0 && inside(mx, my, left, y, (w + 6) / PALETTES.length - 6, height(ui) - 4)) {
+					choice.set(ui.cfg(), t.name());
+					ui.changed(choice);
+					return true;
+				}
+			}
+			return false;
+		}
+
+		@Override
+		boolean keyPressed(Ui ui, KeyEvent e) {
+			int i = ThemePalette.byName(choice.get(ui.cfg())).ordinal();
+			if (e.key() == GLFW.GLFW_KEY_LEFT) i--;
+			else if (e.key() == GLFW.GLFW_KEY_RIGHT) i++;
+			else if (!isActivate(e)) return false;
+			choice.set(ui.cfg(), PALETTES[Math.floorMod(i, PALETTES.length)].name());
+			ui.changed(choice);
+			return true;
+		}
+	}
+
 	static final class Dropdown extends Control {
 		private final Setting.Choice choice;
 
@@ -468,8 +544,8 @@ final class Controls {
 			Draw.panel(g, bx, y + 3, CONTROL_W, ROW - 6, 5, hover ? 0xFF34353D : 0xFF2A2B32, 0x33FFFFFF);
 			Font font = ui.font();
 			String text = font.plainSubstrByWidth(choice.display(choice.get(ui.cfg())), CONTROL_W - 20);
-			g.text(font, text, bx + 6, y + 7, Draw.TEXT, false);
-			g.text(font, "▾", bx + CONTROL_W - 10, y + 7, Draw.TEXT_DIM, false);
+			g.text(font, text, bx + 6, y + 8, Draw.TEXT, false);
+			g.text(font, "▾", bx + CONTROL_W - 10, y + 8, Draw.TEXT_DIM, false);
 		}
 
 		@Override
@@ -518,6 +594,10 @@ final class Controls {
 		private final java.util.function.Function<String, String> display;
 		private final Consumer<String> onPick;
 		private int highlighted;
+		private final int pageSize;
+		private int offset;
+		private boolean hasPointer;
+		private int lastX, lastY;
 
 		DropdownList(Ui ui, int x, int y, int w, List<String> options, java.util.function.Function<String, String> display,
 				String current, Consumer<String> onPick) {
@@ -530,38 +610,57 @@ final class Controls {
 			this.onPick = onPick;
 			this.highlighted = Math.max(0, options.indexOf(current));
 			int screenH = Minecraft.getInstance().getWindow().getGuiScaledHeight();
-			int h = options.size() * 14 + 4;
+			pageSize = Math.min(options.size(), Math.min(12, (screenH - 12) / 14));
+			int h = pageSize * 14 + 4;
 			if (this.y + h > screenH - 4) this.y = Math.max(4, this.y - h - ROW + 6);
+			reveal();
+		}
+
+		private void reveal() {
+			if (pageSize > 0) offset = Math.clamp(offset, Math.max(0, highlighted - pageSize + 1), highlighted);
+		}
+
+		@Override
+		public void scroll(double amount) {
+			if (pageSize == 0) return;
+			offset = Math.clamp(offset - (int) Math.signum(amount) * 3, 0, options.size() - pageSize);
+			highlighted = Math.clamp(highlighted, offset, offset + pageSize - 1);
 		}
 
 		@Override
 		public void render(GuiGraphicsExtractor g, int mx, int my) {
-			int h = options.size() * 14 + 4;
+			int h = pageSize * 14 + 4;
 			Draw.panel(g, x, y, w, h, 6, Draw.PANEL_SOLID, 0x55FFFFFF);
-			for (int i = 0; i < options.size(); i++) {
-				int iy = y + 2 + i * 14;
-				boolean hover = inside(mx, my, x, iy, w, 14);
-				if (hover) highlighted = i;
+			// Opening a menu under a stationary cursor must preserve the keyboard selection.
+			if (hasPointer && (mx != lastX || my != lastY) && inside(mx, my, x, y + 2, w, h - 4)) {
+				highlighted = offset + (my - y - 2) / 14;
+			}
+			hasPointer = true;
+			lastX = mx;
+			lastY = my;
+			for (int i = offset; i < offset + pageSize; i++) {
+				int iy = y + 2 + (i - offset) * 14;
 				if (i == highlighted) Draw.roundedRect(g, x + 2, iy, w - 4, 14, 4, Draw.ACCENT);
 				String t = ui.font().plainSubstrByWidth(display.apply(options.get(i)), w - 12);
 				g.text(ui.font(), t, x + 6, iy + 3, Draw.TEXT, false);
+			}
+			if (pageSize < options.size()) {
+				float step = (h - 6f) / options.size();
+				Draw.roundedRect(g, x + w - 4, y + 3 + step * offset, 2, step * pageSize, 1, headingColor());
 			}
 		}
 
 		@Override
 		public boolean mouseClicked(double mx, double my, int button) {
-			int h = options.size() * 14 + 4;
-			if (!inside(mx, my, x, y, w, h)) return false;
-			int i = (int) ((my - y - 2) / 14);
-			if (i >= 0 && i < options.size()) {
-				onPick.accept(options.get(i));
-				ui.closePopup();
-			}
+			if (!inside(mx, my, x, y + 2, w, pageSize * 14)) return false;
+			onPick.accept(options.get(offset + (int) ((my - y - 2) / 14)));
+			ui.closePopup();
 			return true;
 		}
 
 		@Override
 		public boolean keyPressed(KeyEvent e) {
+			if (options.isEmpty()) return false;
 			switch (e.key()) {
 				case GLFW.GLFW_KEY_UP -> highlighted = Math.floorMod(highlighted - 1, options.size());
 				case GLFW.GLFW_KEY_DOWN, GLFW.GLFW_KEY_TAB -> highlighted = Math.floorMod(highlighted + 1, options.size());
@@ -572,6 +671,7 @@ final class Controls {
 				case GLFW.GLFW_KEY_ESCAPE -> ui.closePopup();
 				default -> { return false; }
 			}
+			reveal();
 			return true;
 		}
 	}
@@ -593,7 +693,7 @@ final class Controls {
 			checker(g, bx, y + 4, 22, ROW - 8);
 			Draw.roundedRect(g, bx, y + 4, 22, ROW - 8, 4, argb);
 			Draw.roundedOutline(g, bx, y + 4, 22, ROW - 8, 4, 0x55FFFFFF);
-			g.text(ui.font(), HexColorAdapter.toHex(argb), bx + 28, y + 7, Draw.TEXT_DIM, false);
+			g.text(ui.font(), HexColorAdapter.toHex(argb), bx + 28, y + 8, Draw.TEXT_DIM, false);
 		}
 
 		@Override
@@ -745,7 +845,7 @@ final class Controls {
 			int cursor = input != null ? input.cursor() : value.length();
 			while (font.width(value.substring(start, cursor)) > avail && start < cursor) start++;
 			String shown = font.plainSubstrByWidth(value.substring(start), avail);
-			g.text(font, shown, bx + 5, y + 7, Draw.TEXT, false);
+			g.text(font, shown, bx + 5, y + 8, Draw.TEXT, false);
 			if (input != null && (int) (ui.time() * 2) % 2 == 0) {
 				int cx = bx + 5 + font.width(value.substring(start, cursor));
 				g.fill(cx, y + 6, cx + 1, y + 16, Draw.TEXT);

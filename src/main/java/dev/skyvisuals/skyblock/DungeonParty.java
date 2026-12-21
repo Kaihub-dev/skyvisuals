@@ -24,6 +24,7 @@ public final class DungeonParty {
 	private static final Map<String, Double> CATACOMBS = new HashMap<>();
 	private static List<Member> members = List.of();
 	private static long readAt = Long.MIN_VALUE;
+	private static int worldId;
 
 	/** {@code level} is the class level, 0 when not shown; {@code cls} is "DEAD" for a dead member. */
 	public record Member(String name, String cls, int level) {}
@@ -33,13 +34,15 @@ public final class DungeonParty {
 	public static List<Member> members(Minecraft mc) {
 		if (mc.level == null || mc.getConnection() == null) return List.of();
 		long now = mc.level.getGameTime();
-		if (Math.abs(now - readAt) >= 20) {
+		if (worldId != System.identityHashCode(mc.level) || Math.abs(now - readAt) >= 20) {
+			worldId = System.identityHashCode(mc.level);
 			readAt = now;
 			List<String> lines = new ArrayList<>();
 			for (PlayerInfo info : mc.getConnection().getListedOnlinePlayers()) {
 				lines.add(ChatText.plain(mc.gui.hud.getTabList().getNameForDisplay(info).getString()));
 			}
 			members = parse(lines);
+			if (dev.skyvisuals.SkyVisualsClient.cfg().dungeons.partyDashboard) SkySession.PARTY.tab(lines);
 		}
 		return members;
 	}
@@ -61,7 +64,7 @@ public final class DungeonParty {
 	/** A class level written in Roman numerals (as Hypixel does) or digits; 0 when missing. Pure (unit-tested). */
 	public static int level(String s) {
 		if (s == null || s.isEmpty()) return 0;
-		if (Character.isDigit(s.charAt(0))) return Integer.parseInt(s);
+		if (Character.isDigit(s.charAt(0))) return s.length() > 3 ? 0 : Integer.parseInt(s);
 		int total = 0, prev = 0;
 		for (int i = s.length() - 1; i >= 0; i--) {
 			int v = switch (s.charAt(i)) {

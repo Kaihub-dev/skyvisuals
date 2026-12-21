@@ -4,7 +4,6 @@ import com.mojang.blaze3d.platform.InputConstants;
 import dev.skyvisuals.anim.SwingTracker;
 import dev.skyvisuals.commands.PartyCommands;
 import dev.skyvisuals.commands.CommandKeys;
-import dev.skyvisuals.config.ThemePalette;
 import dev.skyvisuals.render.Draw;
 import net.fabricmc.fabric.api.client.message.v1.ClientReceiveMessageEvents;
 import dev.skyvisuals.config.ConfigManager;
@@ -84,7 +83,7 @@ public final class SkyVisualsClient implements ClientModInitializer {
 				helper.register(new dev.skyvisuals.cosmetics.CosmeticsLayer(parent));
 			}
 		});
-		Draw.applyTheme(ThemePalette.byName(configManager.get().theme.name));
+		Draw.applyTheme(configManager.get().theme);
 		CommandKeys.register();
 		KeyMapping.Category inventoryKeys = dev.skyvisuals.inventory.SlotLocks.register();
 		dev.skyvisuals.inventory.ItemRenames.register(inventoryKeys);
@@ -99,6 +98,7 @@ public final class SkyVisualsClient implements ClientModInitializer {
 		ClientReceiveMessageEvents.GAME.register((message, overlay) -> {
 			if (overlay) return;
 			Guard.run("chat tabs", () -> dev.skyvisuals.chat.ChatTabs.onMessage(message));
+			Guard.run("session messages", () -> dev.skyvisuals.skyblock.SkySession.onChat(message));
 			Guard.run("slayer tracker", () -> dev.skyvisuals.skyblock.SlayerHelper.onChat(message));
 			Guard.run("party finder stats", () -> dev.skyvisuals.skyblock.PartyFinderStats.onChat(message));
 			Guard.run("necron notice", () -> dev.skyvisuals.world.NecronNotice.onChat(message));
@@ -153,6 +153,7 @@ public final class SkyVisualsClient implements ClientModInitializer {
 			Guard.run("discord presence", () -> dev.skyvisuals.discord.DiscordPresence.tick(mc));
 			Guard.run("spotify watcher", dev.skyvisuals.music.SpotifyWatcher::tick);
 			Guard.run("perf graph", () -> dev.skyvisuals.hud.PerfGraph.tick(mc));
+			Guard.run("SkyBlock session", () -> dev.skyvisuals.skyblock.SkySession.tick(mc));
 			Guard.run("dungeon score", () -> dev.skyvisuals.skyblock.DungeonScore.tick(mc));
 			Guard.run("terminal tracker", () -> dev.skyvisuals.skyblock.Terminals.tick(mc));
 			Guard.run("dungeon esp", () -> dev.skyvisuals.world.DungeonEsp.tick(mc));
