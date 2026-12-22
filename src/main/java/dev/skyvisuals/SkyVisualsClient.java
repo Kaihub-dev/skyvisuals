@@ -143,6 +143,7 @@ public final class SkyVisualsClient implements ClientModInitializer {
 					return 1;
 				}));
 			}
+			dev.skyvisuals.commands.CataCalc.register(dispatcher);
 		});
 
 		ClientTickEvents.END_CLIENT_TICK.register(mc -> {

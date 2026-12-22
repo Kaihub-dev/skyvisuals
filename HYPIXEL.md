@@ -29,6 +29,8 @@ screen only. Damage numbers use mob health your client already receives.
   **Slayer boss size** changes the rendered model only. The server still uses its original hitbox.
 - **Slayer tracker** reads chat and the sidebar. **Party finder stats** queries the Hypixel API with your key
   automatically for each player who joins your Party Finder group (the result is shown only to you).
+- **`/calccata <level>`** queries the Hypixel API with your key for your own profile when you type it. The result is shown
+  only to you.
 - **Chat tabs** with "Write to the tab's chat" turn what you type in the Party / Guild / Messages tab into `/pc`, `/gc`
   or `/msg`: the same command you would type yourself, sent only when you press Enter.
 - **Chat filters**, **rarity backgrounds**, the **inventory animation**, **damage tilt** and the **particle limiter**

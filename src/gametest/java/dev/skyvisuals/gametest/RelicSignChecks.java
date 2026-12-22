@@ -123,11 +123,18 @@ final class RelicSignChecks {
 		// the !stats card in chat
 		ctx.runOnClient(mc -> mc.gui.hud.getChat().addClientSystemMessage(dev.skyvisuals.commands.StatsCard.of(
 			new dev.skyvisuals.commands.SkyblockStats.Result("Steve", "Apple", 47.3, java.util.Map.of("FARMING", 60, "MINING", 55, "COMBAT", 60,
-				"FORAGING", 50, "FISHING", 45, "ENCHANTING", 60, "ALCHEMY", 50, "TAMING", 60, "CARPENTRY", 50), 54.4, null, null, null),
+				"FORAGING", 50, "FISHING", 45, "ENCHANTING", 60, "ALCHEMY", 50, "TAMING", 60, "CARPENTRY", 50), 54.4, null, null, null, null),
 			java.util.List.of("Necron's Helmet", "Necron's Chestplate", "Necron's Leggings", "Necron's Boots"),
 			java.util.List.of("Gauntlet of Contagion", "Wither Cloak"))));
 		ctx.waitTicks(3);
 		VisualSmokeTest.shot(ctx, "stats_card");
+		ctx.runOnClient(mc -> {
+			mc.gui.hud.getChat().clearMessages(false);
+			mc.gui.hud.getChat().addClientSystemMessage(dev.skyvisuals.commands.CataCalc.card("Apple", new dev.skyvisuals.commands.SkyblockStats.Dungeons(
+				1_250_000, java.util.Map.of("F5", 40, "F6", 25, "F7", 12, "M1", 5, "M2", 1, "M3", 1)), 30));
+		});
+		ctx.waitTicks(3);
+		VisualSmokeTest.shot(ctx, "calccata_card");
 
 		s.runCommand("team remove svfloor");
 		s.runCommand("team remove svparty");

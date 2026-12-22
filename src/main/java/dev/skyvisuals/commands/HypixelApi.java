@@ -22,8 +22,7 @@ import java.util.Map;
 import java.util.concurrent.CompletableFuture;
 
 /**
- * Hypixel API lookups for {@code !stats}. Only ever started by the user pressing Send on a stats card. The API key is
- * the user's own and is sent only to api.hypixel.net in the {@code API-Key} header; the username goes to Mojang's
+ * Hypixel API lookups for {@code !stats}, party finder stats and {@code /calccata}. The API key is the user's own and is sent only to api.hypixel.net in the {@code API-Key} header; the username goes to Mojang's
  * profile API to get the UUID.
  */
 public final class HypixelApi {

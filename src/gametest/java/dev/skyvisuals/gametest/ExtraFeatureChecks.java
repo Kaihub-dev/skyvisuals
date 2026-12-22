@@ -175,6 +175,14 @@ final class ExtraFeatureChecks {
 			check(ctx.computeOnClient(mc -> mc.gui.screen() instanceof dev.skyvisuals.ui.SettingsScreen), command + " opens settings");
 			ctx.setScreen(() -> null);
 		}
+		// without an API key /calccata explains how to get one and looks nothing up
+		edit(ctx, cfg -> cfg.commands.hypixelApiKey = "");
+		ctx.setScreen(() -> new ChatScreen("/calccata 30", false));
+		ctx.waitTick();
+		ctx.getInput().pressKey(GLFW.GLFW_KEY_ENTER);
+		ctx.waitTicks(3);
+		check(ctx.computeOnClient(mc -> lines(mc).stream().anyMatch(l -> l.parent().content().getString().contains("needs your own Hypixel API key"))),
+			"/calccata asks for an API key");
 	}
 
 	@SuppressWarnings("unchecked")

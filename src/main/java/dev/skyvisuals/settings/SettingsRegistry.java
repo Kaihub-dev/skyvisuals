@@ -1247,8 +1247,8 @@ public final class SettingsRegistry {
 			.bind(cfg -> cfg.commands.cardKuudra, (cfg, v) -> cfg.commands.cardKuudra = v).build());
 		add(bool(c, "commands.cardStats", "Answer !stats").visibleIf(on)
 			.bind(cfg -> cfg.commands.cardStats, (cfg, v) -> cfg.commands.cardStats = v).build());
-		add(text(c, "commands.hypixelApiKey", "Hypixel API key").masked().visibleIf(on)
-			.desc("Your own key, used for !stats lookups. Stored in config/skyvisuals.json")
+		add(text(c, "commands.hypixelApiKey", "Hypixel API key").masked()
+			.desc("Your own key from developer.hypixel.net, used for /calccata, !stats and party finder stats. Stored in config/skyvisuals.json")
 			.bind(cfg -> cfg.commands.hypixelApiKey, (cfg, v) -> cfg.commands.hypixelApiKey = v.strip()).build());
 		add(bool(c, "commands.whitelistEnabled", "Whitelist only").visibleIf(on)
 			.desc("Off: any party member can trigger commands. On: only the names below")

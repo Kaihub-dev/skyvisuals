@@ -28,6 +28,10 @@ custom sky preset is on). Turn them off to get vanilla behaviour back.
 Open the settings with **Right Shift** (rebindable under Controls > Key Binds > Sky Visuals) or the chat command
 `/visuals` (aliases `/sv` and `/skyvisuals`; the older `/visual` still works).
 
+`/calccata <level>` (1-100) looks up your own Catacombs XP with your Hypixel API key and shows the XP and the number of
+runs per floor left to that level. It counts your clears of each floor (+2% XP each, up to the floor's cap) and assumes
+S+ runs without Expert Ring, Hecatomb, daily or mayor boosts. Only you see the result.
+
 ## Building
 
 ```

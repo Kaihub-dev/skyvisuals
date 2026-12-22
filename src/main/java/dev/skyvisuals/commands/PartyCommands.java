@@ -241,7 +241,7 @@ public final class PartyCommands {
 		}));
 	}
 
-	private static String rootMessage(Throwable t) {
+	static String rootMessage(Throwable t) {
 		while (t.getCause() != null) t = t.getCause();
 		return t.getMessage() == null ? t.getClass().getSimpleName() : t.getMessage();
 	}

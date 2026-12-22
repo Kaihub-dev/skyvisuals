@@ -15,6 +15,7 @@ import java.util.Map;
  * Field paths (checked against several open-source SkyBlock tools, 2026-11):
  * {@code profiles[].selected}, {@code profiles[].members[uuid].player_data.experience.SKILL_*},
  * {@code members[uuid].dungeons.dungeon_types.catacombs.experience},
+ * {@code members[uuid].dungeons.dungeon_types.(master_)catacombs.tier_completions},
  * {@code members[uuid].inventory.inv_armor.data}, {@code members[uuid].inventory.equipment_contents.data}.
  */
 public final class SkyblockStats {
@@ -29,7 +30,10 @@ public final class SkyblockStats {
 		"ENCHANTING", "ALCHEMY", "TAMING", "CARPENTRY");
 
 	public record Result(String name, String profile, double catacombs, Map<String, Integer> skills, double skillAverage,
-			String armorData, String equipmentData, String note) {}
+			String armorData, String equipmentData, String note, Dungeons dungeons) {}
+
+	/** Total Catacombs XP and clears per floor ("E", "F1".."F7", "M1".."M7"); null in a result without member data. */
+	public record Dungeons(double xp, Map<String, Integer> clears) {}
 
 	private SkyblockStats() {}
 
@@ -73,7 +77,7 @@ public final class SkyblockStats {
 
 	public static Result parse(String name, String uuid, JsonObject profiles, Map<String, double[]> skillTables) {
 		if (profiles == null || !profiles.has("profiles") || profiles.get("profiles").isJsonNull()) {
-			return new Result(name, "-", 0, Map.of(), 0, null, null, "No SkyBlock profiles");
+			return new Result(name, "-", 0, Map.of(), 0, null, null, "No SkyBlock profiles", null);
 		}
 		JsonArray list = profiles.getAsJsonArray("profiles");
 		JsonObject chosen = null;
@@ -81,11 +85,11 @@ public final class SkyblockStats {
 			JsonObject p = el.getAsJsonObject();
 			if (chosen == null || (p.has("selected") && p.get("selected").getAsBoolean())) chosen = p;
 		}
-		if (chosen == null) return new Result(name, "-", 0, Map.of(), 0, null, null, "No SkyBlock profiles");
+		if (chosen == null) return new Result(name, "-", 0, Map.of(), 0, null, null, "No SkyBlock profiles", null);
 		String profileName = chosen.has("cute_name") ? chosen.get("cute_name").getAsString() : "?";
 		JsonObject members = chosen.getAsJsonObject("members");
 		JsonObject member = members == null ? null : members.getAsJsonObject(uuid.replace("-", "").toLowerCase(Locale.ROOT));
-		if (member == null) return new Result(name, profileName, 0, Map.of(), 0, null, null, "Player not in selected profile");
+		if (member == null) return new Result(name, profileName, 0, Map.of(), 0, null, null, "Player not in selected profile", null);
 
 		double cataXp = number(member, "dungeons", "dungeon_types", "catacombs", "experience");
 		Map<String, Integer> skills = new LinkedHashMap<>();
@@ -102,7 +106,19 @@ public final class SkyblockStats {
 		String armor = string(member, "inventory", "inv_armor", "data");
 		String equipment = string(member, "inventory", "equipment_contents", "data");
 		String note = !skillsApi ? "Skills API is off for this player" : (armor == null ? "Inventory API is off for this player" : null);
-		return new Result(name, profileName, catacombsLevel(cataXp), skills, sum / AVERAGE_SKILLS.size(), armor, equipment, note);
+		return new Result(name, profileName, catacombsLevel(cataXp), skills, sum / AVERAGE_SKILLS.size(), armor, equipment, note, new Dungeons(cataXp, clears(member)));
+	}
+
+	private static Map<String, Integer> clears(JsonObject member) {
+		Map<String, Integer> out = new LinkedHashMap<>();
+		for (int floor = 0; floor <= 7; floor++) {
+			String tier = String.valueOf(floor);
+			int normal = (int) number(member, "dungeons", "dungeon_types", "catacombs", "tier_completions", tier);
+			int master = (int) number(member, "dungeons", "dungeon_types", "master_catacombs", "tier_completions", tier);
+			if (normal > 0) out.put(floor == 0 ? "E" : "F" + floor, normal);
+			if (master > 0 && floor > 0) out.put("M" + floor, master);
+		}
+		return out;
 	}
 
 	private static JsonObject object(JsonObject root, String... path) {
